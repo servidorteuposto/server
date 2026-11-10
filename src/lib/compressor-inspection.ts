@@ -18,6 +18,7 @@ export type CompressorInspection = {
   safety_valve_ok: boolean | null
   oil_changed: boolean | null
   compressor_drained: boolean | null
+  under_maintenance: boolean
   photo1_storage_path: string
   photo1_file_name: string | null
   photo1_latitude: number
@@ -51,6 +52,7 @@ export type SaveCompressorInspectionInput = {
   safetyValveOk: boolean
   oilChanged: boolean
   compressorDrained: boolean
+  underMaintenance: boolean
   photo1: LivePhotoCapture
   photo2: LivePhotoCapture
 }
@@ -65,7 +67,10 @@ export async function listCompressorInspections(postoId: string) {
     .order('inspected_at', { ascending: false })
 
   if (error) throw error
-  return (data ?? []) as CompressorInspection[]
+  return ((data ?? []) as CompressorInspection[]).map((row) => ({
+    ...row,
+    under_maintenance: Boolean(row.under_maintenance),
+  }))
 }
 
 export async function getCompressorInspectionPhotoUrl(path: string) {
@@ -127,6 +132,7 @@ export async function saveCompressorInspection(input: SaveCompressorInspectionIn
         safety_valve_ok: input.safetyValveOk,
         oil_changed: input.oilChanged,
         compressor_drained: input.compressorDrained,
+        under_maintenance: input.underMaintenance,
         photo1_storage_path: photo1Path,
         photo1_file_name: photo1Prepared.file.name,
         photo1_latitude: input.photo1.latitude,
@@ -142,7 +148,8 @@ export async function saveCompressorInspection(input: SaveCompressorInspectionIn
       .single()
 
     if (error) throw error
-    return data as CompressorInspection
+    const saved = data as CompressorInspection
+    return { ...saved, under_maintenance: Boolean(saved.under_maintenance) }
   } catch (error) {
     await removeObjects(COMPRESSOR_INSPECTION_STORAGE_BUCKET, uploadedPaths)
     throw error

@@ -143,6 +143,7 @@ export default function CompressorInspectionPage({ isReadOnly }: CompressorInspe
   const [safetyValveOk, setSafetyValveOk] = useState<boolean | null>(null)
   const [oilChanged, setOilChanged] = useState<boolean | null>(null)
   const [compressorDrained, setCompressorDrained] = useState<boolean | null>(null)
+  const [underMaintenance, setUnderMaintenance] = useState(false)
   const [operatorName, setOperatorName] = useState('')
   const [signatureBlob, setSignatureBlob] = useState<Blob | null>(null)
   const [signatureKey, setSignatureKey] = useState(0)
@@ -266,6 +267,7 @@ export default function CompressorInspectionPage({ isReadOnly }: CompressorInspe
     setSafetyValveOk(null)
     setOilChanged(null)
     setCompressorDrained(null)
+    setUnderMaintenance(false)
     setOperatorName('')
     setSignatureBlob(null)
     setSignatureKey((current) => current + 1)
@@ -357,6 +359,7 @@ export default function CompressorInspectionPage({ isReadOnly }: CompressorInspe
         safetyValveOk,
         oilChanged,
         compressorDrained,
+        underMaintenance,
         photo1: {
           file: photo1.file!,
           latitude: photo1.latitude!,
@@ -566,6 +569,19 @@ export default function CompressorInspectionPage({ isReadOnly }: CompressorInspe
               />
             </div>
 
+            <label className="diesel-check">
+              <input
+                type="checkbox"
+                checked={underMaintenance}
+                onChange={(event) => setUnderMaintenance(event.target.checked)}
+                disabled={busy}
+              />
+              <span>
+                Compressor em manutenção — enquanto estiver marcado neste número de série, o aviso
+                semanal no WhatsApp fica pausado até uma nova inspeção sem manutenção.
+              </span>
+            </label>
+
             <div className="compressor-page__photos">
               <div className="fuel-photo">
                 <h3>Foto compressor *</h3>
@@ -632,6 +648,7 @@ export default function CompressorInspectionPage({ isReadOnly }: CompressorInspe
                   </strong>
                   <p>
                     Série {inspection.serial_number} · {formatCapacityLiters(inspection.capacity_liters)} L
+                    {inspection.under_maintenance ? ' · Em manutenção' : ''}
                   </p>
                   <p className="compressor-page__meta">
                     {formatDateTimePtBr(inspection.inspected_at)}
@@ -783,6 +800,10 @@ function CompressorDetailsModal({
           <div>
             <dt>Compressor drenado</dt>
             <dd>{formatYesNo(inspection.compressor_drained)}</dd>
+          </div>
+          <div>
+            <dt>Em manutenção</dt>
+            <dd>{formatYesNo(inspection.under_maintenance)}</dd>
           </div>
           <div>
             <dt>Executado por</dt>

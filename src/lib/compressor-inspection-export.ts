@@ -325,6 +325,7 @@ export async function generateCompressorInspectionPrintPdf(
     drawKeyValue(ctx, 'Valvula de seguranca OK', formatYesNo(inspection.safety_valve_ok))
     drawKeyValue(ctx, 'Oleo trocado', formatYesNo(inspection.oil_changed))
     drawKeyValue(ctx, 'Compressor drenado', formatYesNo(inspection.compressor_drained))
+    drawKeyValue(ctx, 'Em manutencao', formatYesNo(inspection.under_maintenance))
     ctx.y -= 4
 
     const [photo1, photo2, signature] = await Promise.all([

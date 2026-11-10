@@ -306,14 +306,21 @@ async function untriggeredSkipReason(
   }
 
   if (row.category === 'compressor') {
-    const { data: lastInspection } = await admin
+    let query = admin
       .from('compressor_inspections')
-      .select('inspected_at')
+      .select('inspected_at, under_maintenance, serial_number')
       .eq('posto_id', row.posto_id)
       .order('inspected_at', { ascending: false })
       .limit(1)
-      .maybeSingle()
+
+    // Legado: reference_id = 'posto'. Novo: reference_id = número de série.
+    if (row.reference_id && row.reference_id !== 'posto') {
+      query = query.eq('serial_number', row.reference_id)
+    }
+
+    const { data: lastInspection } = await query.maybeSingle()
     if (!lastInspection?.inspected_at) return 'compressor_never_submitted'
+    if (lastInspection.under_maintenance) return 'compressor_under_maintenance'
     const lastKey = toSaoPauloDateKey(lastInspection.inspected_at)
     if (lastKey && daysBetweenKeys(lastKey, todayKey) < COMPRESSOR_INTERVAL_DAYS) {
       return 'compressor_interval_reset'
@@ -950,48 +957,83 @@ Deno.serve(async (req) => {
         .in('posto_id', resetSeparatorPostoIds)
     }
 
-    // --- Compressor (aviso_compressor): 7 dias após a última inspeção ---
+    // --- Compressor (aviso_compressor): 7 dias após a última inspeção por nº de série ---
     const { data: compressorRows } = await admin
       .from('compressor_inspections')
-      .select('posto_id, inspected_at')
+      .select('posto_id, inspected_at, serial_number, under_maintenance')
       .in('posto_id', postoIds)
       .order('inspected_at', { ascending: false })
 
-    const lastCompressor = new Map<string, string>()
+    type CompressorLast = {
+      posto_id: string
+      serial_number: string
+      inspected_at: string
+      under_maintenance: boolean
+    }
+    const lastCompressorBySerial = new Map<string, CompressorLast>()
     for (const row of compressorRows ?? []) {
-      if (!lastCompressor.has(row.posto_id)) lastCompressor.set(row.posto_id, row.inspected_at)
+      const serial = String(row.serial_number ?? '').trim()
+      if (!serial) continue
+      const mapKey = `${row.posto_id}::${serial}`
+      if (lastCompressorBySerial.has(mapKey)) continue
+      lastCompressorBySerial.set(mapKey, {
+        posto_id: row.posto_id,
+        serial_number: serial,
+        inspected_at: row.inspected_at,
+        under_maintenance: Boolean(row.under_maintenance),
+      })
     }
 
-    const resetCompressorPostoIds: string[] = []
-    for (const posto of activePostos) {
-      const lastAt = lastCompressor.get(posto.id)
-      if (!lastAt) {
-        resetCompressorPostoIds.push(posto.id)
+    const resetCompressorSerials: Array<{ posto_id: string; serial_number: string }> = []
+
+    // Limpa fila legada (reference_id = posto) — o aviso passou a ser por série.
+    if (postoIds.length) {
+      await admin
+        .from('whatsapp_reminder_queue')
+        .delete()
+        .eq('category', 'compressor')
+        .eq('reference_id', 'posto')
+        .in('posto_id', postoIds)
+    }
+
+    for (const last of lastCompressorBySerial.values()) {
+      const posto = postoById.get(last.posto_id)
+      if (!posto) continue
+
+      if (last.under_maintenance) {
+        resetCompressorSerials.push({
+          posto_id: last.posto_id,
+          serial_number: last.serial_number,
+        })
         continue
       }
-      const lastKey = toSaoPauloDateKey(lastAt)
+
+      const lastKey = toSaoPauloDateKey(last.inspected_at)
       if (!lastKey) continue
       const dueKey = addDaysToDateKey(lastKey, COMPRESSOR_INTERVAL_DAYS)
       if (dueKey > todayKey) {
-        resetCompressorPostoIds.push(posto.id)
+        resetCompressorSerials.push({
+          posto_id: last.posto_id,
+          serial_number: last.serial_number,
+        })
         continue
       }
 
       const milestone = `due:${dueKey}`
-      const phones = collectAvisoPhones(posto as PostoRow)
+      const phones = collectAvisoPhones(posto)
       const tpl = compressorTemplate({
-        nome: (posto as PostoRow).nome,
-        cnpj: (posto as PostoRow).cnpj,
-        endereco: formatPostoAddress(posto as PostoRow),
+        nome: posto.nome,
+        cnpj: posto.cnpj,
+        endereco: formatPostoAddress(posto),
         dueKey,
       })
       const ok = await enqueueReminder(
         admin,
         jobFromTemplate(
           {
-            posto_id: posto.id,
+            posto_id: last.posto_id,
             category: 'compressor',
-            reference_id: 'posto',
+            reference_id: last.serial_number,
             milestone,
             phones,
             due_on: dueKey,
@@ -1002,13 +1044,13 @@ Deno.serve(async (req) => {
       if (ok) enqueued += 1
     }
 
-    if (resetCompressorPostoIds.length) {
+    for (const ref of resetCompressorSerials) {
       await admin
         .from('whatsapp_reminder_queue')
         .delete()
         .eq('category', 'compressor')
-        .eq('reference_id', 'posto')
-        .in('posto_id', resetCompressorPostoIds)
+        .eq('posto_id', ref.posto_id)
+        .eq('reference_id', ref.serial_number)
     }
 
     // --- Drenagem ---

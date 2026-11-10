@@ -242,7 +242,7 @@ Variáveis (3): `razao`, `cnpj`, `end`
 
 Botão URL estático: **Acesse Teu Posto** → `https://www.appteuposto.com.br`
 
-Só depois da primeira inspeção em Inspeção do Compressor; **7 dias corridos** após o último lançamento. Se lançar de novo antes do prazo, o contador zera e o aviso não é enviado.
+Só depois da primeira inspeção em Inspeção do Compressor; **7 dias corridos** após o último lançamento **por número de série**. Se lançar de novo antes do prazo, o contador zera. Se a última inspeção da série estiver marcada **em manutenção**, o aviso fica pausado até uma nova inspeção sem manutenção.
 
 ## Modelo posto — Drenagem de diesel
 
