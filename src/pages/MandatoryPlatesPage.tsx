@@ -1,7 +1,6 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
 import PlateCard from '../components/mandatory-plates/PlateCard'
 import {
-  MANDATORY_PLATES_MAX_CUSTOM,
   MANDATORY_PLATES_TITLE_MAX_LENGTH,
   STANDARD_PLATE_TEMPLATES,
   createCustomPlateKey,
@@ -80,10 +79,6 @@ export default function MandatoryPlatesPage({ isReadOnly }: MandatoryPlatesPageP
     }
     if (title.length > MANDATORY_PLATES_TITLE_MAX_LENGTH) {
       setPageError(`O título deve ter no máximo ${MANDATORY_PLATES_TITLE_MAX_LENGTH} caracteres.`)
-      return
-    }
-    if (customPlates.length >= MANDATORY_PLATES_MAX_CUSTOM) {
-      setPageError(`É possível cadastrar no máximo ${MANDATORY_PLATES_MAX_CUSTOM} placas extras.`)
       return
     }
 
