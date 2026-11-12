@@ -430,7 +430,30 @@ Valores enviados:
 
 Botão URL estático: **Acesse Teu Posto** → `https://www.appteuposto.com.br`
 
-Enviado ao **salvar** quando a volumetria mínima ou máxima for **≤ −100 ou ≥ +100** (um aviso por bico). Substitui o uso de `aviso_metrologia_fora` nesse fluxo. Outros motivos de reprovação (vazão, lacres, etc.) **não** disparam este template. Rascunho não dispara.
+Enviado ao **salvar** quando a volumetria mínima ou máxima for **≤ −100 ou ≥ +100** (um aviso por bico). Substitui o uso de `aviso_metrologia_fora` nesse fluxo. Outros motivos de reprovação (vazão, lacres, etc.) usam `geral_metrologia`. Rascunho não dispara.
+
+## Modelo posto — Metrologia reprovada (geral)
+
+Nome na WABA: `geral_metrologia` (Utilidade / Portuguese (BR)), params **nomeados**.
+
+Corpo:
+
+```
+Sua Verificação Metrológica merece atenção!
+
+A Verificação Metrológica realizada hoje do bico nº {{bico}} está com {{erro}}.
+Esse aviso é para instrução de manutenção!
+
+_Razão Social: {{razao}}_
+_CNPJ: {{cnpj}}_
+_Endereço: {{end}}_
+
+Verifique com a inspeção e realize a manutenção o quanto antes!
+```
+
+Variáveis (5): `bico`, `erro`, `razao`, `cnpj`, `end`
+
+Enviado ao **salvar** **um aviso por bico** reprovado por erros operacionais (vazão, vazamento, lacres, mangueira, display, bico). **Não** dispara por volumetria — isso fica em `aviso_fechado` / `aviso_tecnico`. Vários bicos com erro ⇒ várias mensagens.
 
 ## Modelo posto — Manutenção preventiva (volumetria ±80)
 

@@ -36,6 +36,7 @@ export const POSTO_TEMPLATES = {
   metrologiaFora: 'aviso_metrologia_fora',
   fechado: 'aviso_fechado',
   tecnico: 'aviso_tecnico',
+  geralMetrologia: 'geral_metrologia',
   docPrazo: 'aviso_doc_prazo',
   docVencido: 'aviso_doc_vencido',
   laudosEngenharia: 'aviso_laudos_de_engenharia_e_saude_ocupacional',
@@ -442,6 +443,7 @@ export type MetrologyOutOfSpecItem = {
   leakage?: boolean | null
   hose_ok?: boolean | null
   display_burned?: boolean | null
+  nozzle_ok?: boolean | null
 }
 
 function metrologySealsLabel(value: boolean | null | undefined) {
@@ -599,6 +601,60 @@ export function avisoTecnicoTemplate(input: {
     language: WA_LANG,
     bodyParams: params.bodyParams,
     summary: `aviso_tecnico: ${params.razao} · BICO ${params.bico} · ${params.volmin}/${params.volmax}`,
+  }
+}
+
+const FLOW_MIN_LITERS_LIMIT = 5
+const FLOW_MAX_LITERS_REQUIRED = 5
+
+/**
+ * Motivos curtos para {{erro}} do geral_metrologia (um texto por bico).
+ * Só erros operacionais — volumetria ±80/±100 fica em aviso_tecnico / aviso_fechado.
+ */
+export function metrologyGeralErrorLabels(item: MetrologyOutOfSpecItem): string[] {
+  const errors: string[] = []
+  const flowMin = Number(item.flow_min_liters)
+  const flowMax = Number(item.flow_max_liters)
+  if (Number.isFinite(flowMin) && flowMin < FLOW_MIN_LITERS_LIMIT) {
+    errors.push('Vazão mínima insuficiente')
+  }
+  if (Number.isFinite(flowMax) && flowMax < FLOW_MAX_LITERS_REQUIRED) {
+    errors.push('Vazão máxima insuficiente')
+  }
+  if (item.seals_ok === false) errors.push('Lacres não OK')
+  if (item.leakage === true) errors.push('Vazamento de Bomba')
+  if (item.hose_ok === false) errors.push('Mangueira não OK')
+  if (item.display_burned === true) errors.push('Display queimado')
+  if (item.nozzle_ok === false) errors.push('Bico não está de acordo')
+
+  return errors
+}
+
+/**
+ * geral_metrologia — 5 variáveis nomeadas do modelo na WABA:
+ * {{bico}} {{erro}} {{razao}} {{cnpj}} {{end}}
+ */
+export function geralMetrologiaTemplate(input: {
+  nome: string
+  cnpj?: string | null
+  endereco?: string | null
+  nozzleNumber: number
+  erro: string
+}): TemplatePayload {
+  const razao = input.nome.trim() || 'Posto'
+  const bico = formatNozzleNumberWa(input.nozzleNumber)
+  const erro = sanitizeWaParam(input.erro, 'Reprovado')
+  return {
+    name: POSTO_TEMPLATES.geralMetrologia,
+    language: WA_LANG,
+    bodyParams: [
+      p('bico', bico),
+      p('erro', erro),
+      p('razao', razao),
+      p('cnpj', formatCnpj(input.cnpj)),
+      p('end', formatEndereco(input.endereco)),
+    ],
+    summary: `geral_metrologia: ${razao} · BICO ${bico} · ${erro}`,
   }
 }
 

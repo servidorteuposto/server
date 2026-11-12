@@ -136,6 +136,10 @@ const KNOWN_TEMPLATE_SHAPES: Record<string, TemplateShape> = {
     bodyNames: ['bico', 'volmin', 'volmax', 'razao', 'cnpj', 'end'],
     bodyPositional: 0,
   },
+  geral_metrologia: {
+    bodyNames: ['bico', 'erro', 'razao', 'cnpj', 'end'],
+    bodyPositional: 0,
+  },
   aviso_assinatura_vencida: {
     bodyNames: ['razao', 'cnpj', 'endereco'],
     bodyPositional: 0,

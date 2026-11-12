@@ -23,6 +23,7 @@ Edge Function que envia avisos WhatsApp (templates) para os números `aviso_what
 | RAQ fora das especificações | `aviso_raq_fora` | no lançamento inapto (envia na hora; se a Meta falhar, fica na fila) |
 | Metrologia em ±100 | `aviso_fechado` | volumetria mín. ou máx. ≤ −100 ou ≥ +100 (envia na hora; se a Meta falhar, fica na fila) |
 | Volumetria em ±80 (ainda dentro de ±100) | `aviso_tecnico` | aviso de manutenção preventiva no lançamento (|valor| ≥ 80 e &lt; 100) |
+| Metrologia reprovada (geral) | `geral_metrologia` | um aviso por bico com erro operacional (`{{erro}}`: vazão, vazamento, lacres etc.); não cobre volumetria ±80/±100 (envia na hora; se a Meta falhar, fica na fila) |
 | Drenagem de tanques | `aviso_drenagem_diesel` | só depois da primeira drenagem; 7 dias depois do último lançamento |
 | RAQ | `aviso_raq1` | só depois do primeiro RAQ; 7 dias após o último lançamento (a contagem reinicia se lançar de novo) |
 

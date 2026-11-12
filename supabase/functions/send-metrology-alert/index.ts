@@ -7,6 +7,8 @@ import {
 import {
   avisoFechadoTemplate,
   avisoTecnicoTemplate,
+  geralMetrologiaTemplate,
+  metrologyGeralErrorLabels,
   type MetrologyOutOfSpecItem,
 } from '../_shared/whatsapp-templates.ts'
 
@@ -18,8 +20,9 @@ const corsHeaders = {
 const TIME_ZONE = 'America/Sao_Paulo'
 const CATEGORY_FECHADO = 'metrology_failed'
 const CATEGORY_TECNICO = 'metrology_tecnico_warning'
+const CATEGORY_GERAL = 'metrology_geral'
 const SEND_DELAY_MS = 800
-const MAX_SENDS = 12
+const MAX_SENDS = 24
 const VOLUMETRY_LIMIT_ABS = 100
 const VOLUMETRY_WARN_ABS = 80
 
@@ -211,7 +214,7 @@ Deno.serve(async (req) => {
     const { data: itemRows, error: itemsError } = await admin
       .from('nozzle_metrology_items')
       .select(
-        'nozzle_number, fuel_product_key, fuel_other_label, item_status, volumetry_min, volumetry_max, flow_min_liters, flow_max_liters, seals_ok, leakage, hose_ok, display_burned',
+        'nozzle_number, fuel_product_key, fuel_other_label, item_status, volumetry_min, volumetry_max, flow_min_liters, flow_max_liters, seals_ok, leakage, hose_ok, display_burned, nozzle_ok',
       )
       .eq('verification_id', verificationId)
       .eq('posto_id', posto.id)
@@ -222,13 +225,18 @@ Deno.serve(async (req) => {
     const allItems = (itemRows ?? []) as MetrologyOutOfSpecItem[]
     const fechado = allItems.filter(itemNeedsFechadoAlert)
     const tecnicoWarning = allItems.filter(itemNeedsTecnicoAlert)
+    const geralItems = allItems.filter((item) => {
+      if (item.item_status !== 'reprovado') return false
+      return metrologyGeralErrorLabels(item).length > 0
+    })
 
-    if (!fechado.length && !tecnicoWarning.length) {
+    if (!fechado.length && !tecnicoWarning.length && !geralItems.length) {
       return jsonResponse({
         ok: true,
         skipped: 'no_items',
         fechado_nozzles: 0,
         tecnico_nozzles: 0,
+        geral_nozzles: 0,
       })
     }
 
@@ -237,7 +245,7 @@ Deno.serve(async (req) => {
       return jsonResponse({
         ok: true,
         skipped: 'no_phones',
-        templates: ['aviso_fechado', 'aviso_tecnico'],
+        templates: ['aviso_fechado', 'aviso_tecnico', 'geral_metrologia'],
       })
     }
 
@@ -251,7 +259,10 @@ Deno.serve(async (req) => {
     type SendJob = {
       category: string
       milestone: string
-      tpl: ReturnType<typeof avisoFechadoTemplate> | ReturnType<typeof avisoTecnicoTemplate>
+      tpl:
+        | ReturnType<typeof avisoFechadoTemplate>
+        | ReturnType<typeof avisoTecnicoTemplate>
+        | ReturnType<typeof geralMetrologiaTemplate>
     }
 
     const jobs: SendJob[] = []
@@ -287,6 +298,23 @@ Deno.serve(async (req) => {
       })
       jobs.push({
         category: CATEGORY_TECNICO,
+        milestone: milestoneFor(item.nozzle_number),
+        tpl,
+      })
+    }
+
+    for (const item of geralItems) {
+      const errors = metrologyGeralErrorLabels(item)
+      if (!errors.length) continue
+      const tpl = geralMetrologiaTemplate({
+        nome: posto.nome,
+        cnpj: posto.cnpj,
+        endereco,
+        nozzleNumber: item.nozzle_number,
+        erro: errors.join(' · '),
+      })
+      jobs.push({
+        category: CATEGORY_GERAL,
         milestone: milestoneFor(item.nozzle_number),
         tpl,
       })
@@ -376,9 +404,10 @@ Deno.serve(async (req) => {
 
     return jsonResponse({
       ok: true,
-      templates: ['aviso_fechado', 'aviso_tecnico'],
+      templates: ['aviso_fechado', 'aviso_tecnico', 'geral_metrologia'],
       fechado_nozzles: fechado.length,
       tecnico_nozzles: tecnicoWarning.length,
+      geral_nozzles: geralItems.length,
       targets: phones.length,
       delivered_jobs: deliveredJobs,
       queued_jobs: queuedJobs,

@@ -252,6 +252,7 @@ function isVolumetryOutOfTolerance(value: number | null | undefined) {
 function shouldNotifyMetrologyAlert(input: SaveNozzleMetrologyInput) {
   return input.items.some((item) => {
     if (item.itemStatus === 'manutencao') return false
+    if (item.itemStatus === 'reprovado') return true
     if (isVolumetryOutOfTolerance(item.volumetryMin) || isVolumetryOutOfTolerance(item.volumetryMax)) {
       return true
     }
