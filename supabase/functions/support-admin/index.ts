@@ -23,11 +23,20 @@ function jsonResponse(body: unknown, status = 200) {
 
 function isAdminAccount(user: {
   email?: string | null
-  app_metadata?: Record<string, unknown> | null
+  identities?: Array<{ identity_data?: Record<string, unknown> | null }> | null
 }) {
-  return String(user.email ?? '')
+  const emails = new Set<string>()
+  const primary = String(user.email ?? '')
     .trim()
-    .toLowerCase() === ADMIN_EMAIL
+    .toLowerCase()
+  if (primary) emails.add(primary)
+  for (const identity of user.identities ?? []) {
+    const identityEmail = String(identity.identity_data?.email ?? '')
+      .trim()
+      .toLowerCase()
+    if (identityEmail) emails.add(identityEmail)
+  }
+  return emails.has(ADMIN_EMAIL)
 }
 
 function escapeHtml(value: string) {
@@ -96,7 +105,11 @@ Deno.serve(async (req) => {
       error: userError,
     } = await admin.auth.getUser(accessToken)
 
-    if (userError || !user || !isAdminAccount(user)) {
+    if (userError || !user) {
+      return jsonResponse({ ok: false, message: 'Não autenticado.' }, 401)
+    }
+
+    if (!isAdminAccount(user)) {
       return jsonResponse({ ok: false, message: 'Acesso restrito ao administrador.' }, 403)
     }
 

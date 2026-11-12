@@ -201,7 +201,11 @@ Deno.serve(async (req) => {
       error: userError,
     } = await admin.auth.getUser(accessToken)
 
-    if (userError || !user || !isAdminAccount(user)) {
+    if (userError || !user) {
+      return jsonResponse({ ok: false, message: 'Não autenticado.' }, 401)
+    }
+
+    if (!isAdminAccount(user)) {
       return jsonResponse({ ok: false, message: 'Acesso restrito ao administrador.' }, 403)
     }
 

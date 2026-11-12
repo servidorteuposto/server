@@ -1,3 +1,4 @@
+import { getFreshAccessToken, isAuthDeniedMessage } from './function-auth'
 import { supabase } from './supabase'
 
 export type ManagementQuotas = {
@@ -221,16 +222,8 @@ async function parsePayload<T>(data: T | null, error: unknown): Promise<T | null
   return null
 }
 
-async function invokeManagement<T>(body: Record<string, unknown>) {
-  const {
-    data: { session },
-  } = await supabase.auth.getSession()
-
-  let accessToken = session?.access_token
-  if (!accessToken) {
-    const refreshed = await supabase.auth.refreshSession()
-    accessToken = refreshed.data.session?.access_token
-  }
+async function invokeManagement<T>(body: Record<string, unknown>, retried = false) {
+  const accessToken = await getFreshAccessToken(retried)
 
   if (!accessToken) {
     return { payload: null as T | null, invokeFailed: true }
@@ -243,6 +236,18 @@ async function invokeManagement<T>(body: Record<string, unknown>) {
     },
   })
   const payload = await parsePayload<T>(data as T | null, error)
+
+  const denied =
+    Boolean(payload) &&
+    typeof payload === 'object' &&
+    'ok' in (payload as object) &&
+    (payload as { ok?: boolean }).ok === false &&
+    isAuthDeniedMessage((payload as { message?: string }).message)
+
+  if (!retried && (denied || (!payload && Boolean(error)))) {
+    return invokeManagement<T>(body, true)
+  }
+
   return { payload, invokeFailed: !payload && Boolean(error) }
 }
 

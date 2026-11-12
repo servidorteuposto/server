@@ -1,4 +1,5 @@
 import { isImageFile } from '../config/posto-settings'
+import { getFreshAccessToken, isAuthDeniedMessage } from './function-auth'
 import { prepareImageUpload } from './image-webp'
 import { getSignedObjectUrl, removeObjects, uploadObject } from './object-storage'
 import { supabase } from './supabase'
@@ -218,16 +219,8 @@ async function parsePayload<T>(data: T | null, error: unknown): Promise<T | null
   return null
 }
 
-async function invokeSupportAdmin<T>(body: Record<string, unknown>) {
-  const {
-    data: { session },
-  } = await supabase.auth.getSession()
-
-  let accessToken = session?.access_token
-  if (!accessToken) {
-    const refreshed = await supabase.auth.refreshSession()
-    accessToken = refreshed.data.session?.access_token
-  }
+async function invokeSupportAdmin<T>(body: Record<string, unknown>, retried = false) {
+  const accessToken = await getFreshAccessToken(retried)
 
   if (!accessToken) {
     return { payload: null as T | null, invokeFailed: true }
@@ -240,6 +233,18 @@ async function invokeSupportAdmin<T>(body: Record<string, unknown>) {
     },
   })
   const payload = await parsePayload<T>(data as T | null, error)
+
+  const denied =
+    Boolean(payload) &&
+    typeof payload === 'object' &&
+    'ok' in (payload as object) &&
+    (payload as { ok?: boolean }).ok === false &&
+    isAuthDeniedMessage((payload as { message?: string }).message)
+
+  if (!retried && (denied || (!payload && Boolean(error)))) {
+    return invokeSupportAdmin<T>(body, true)
+  }
+
   return { payload, invokeFailed: !payload && Boolean(error) }
 }
 

@@ -51,11 +51,20 @@ export function onlyDigits(value: string) {
 
 export function isAdminAccount(user: {
   email?: string | null
-  app_metadata?: Record<string, unknown> | null
+  identities?: Array<{ identity_data?: Record<string, unknown> | null }> | null
 }) {
-  return String(user.email ?? '')
+  const emails = new Set<string>()
+  const primary = String(user.email ?? '')
     .trim()
-    .toLowerCase() === ADMIN_EMAIL
+    .toLowerCase()
+  if (primary) emails.add(primary)
+  for (const identity of user.identities ?? []) {
+    const identityEmail = String(identity.identity_data?.email ?? '')
+      .trim()
+      .toLowerCase()
+    if (identityEmail) emails.add(identityEmail)
+  }
+  return emails.has(ADMIN_EMAIL)
 }
 
 /** @deprecated use normalizeWaPhone — mantido como alias. */
