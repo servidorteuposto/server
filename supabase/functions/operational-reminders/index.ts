@@ -339,33 +339,40 @@ async function untriggeredSkipReason(
     return null
   }
 
-  if (row.category === 'regulatory_doc') {
+  if (row.category === 'regulatory_doc' || row.category === 'work_safety_doc') {
+    const table =
+      row.category === 'regulatory_doc' ? 'regulatory_documents' : 'work_safety_documents'
     const { data } = await admin
-      .from('regulatory_documents')
-      .select('id')
+      .from(table)
+      .select('id, expires_at')
       .eq('id', row.reference_id)
       .maybeSingle()
     if (!data?.id) return 'document_missing'
-    return null
-  }
-
-  if (row.category === 'work_safety_doc') {
-    const { data } = await admin
-      .from('work_safety_documents')
-      .select('id')
-      .eq('id', row.reference_id)
-      .maybeSingle()
-    if (!data?.id) return 'document_missing'
+    if (!data.expires_at) return 'document_no_expiry'
+    const expiresKey = String(data.expires_at).slice(0, 10)
+    const daysLeft = daysBetweenKeys(todayKey, expiresKey)
+    const expected = Number(String(row.milestone ?? '').replace(/^d/i, ''))
+    // Se o vencimento mudou (ex.: renovado para o ano que vem), descarta o aviso antigo.
+    if (!Number.isFinite(expected) || daysLeft !== expected) {
+      return 'document_milestone_mismatch'
+    }
     return null
   }
 
   if (row.category === 'work_safety_training') {
     const { data } = await admin
       .from('work_safety_employee_trainings')
-      .select('id')
+      .select('id, expires_at')
       .eq('id', row.reference_id)
       .maybeSingle()
     if (!data?.id) return 'training_missing'
+    if (!data.expires_at) return 'training_no_expiry'
+    const expiresKey = String(data.expires_at).slice(0, 10)
+    const daysLeft = daysBetweenKeys(todayKey, expiresKey)
+    const expected = Number(String(row.milestone ?? '').replace(/^d/i, ''))
+    if (!Number.isFinite(expected) || daysLeft !== expected) {
+      return 'training_milestone_mismatch'
+    }
     return null
   }
 
@@ -739,16 +746,16 @@ Deno.serve(async (req) => {
         id: d.id,
         posto_id: d.posto_id,
         title: d.title,
-        expires_at: String(d.expires_at).slice(0, 10),
+        expires_at: String(d.expires_at).slice(0, 10).match(/^\d{4}-\d{2}-\d{2}/)?.[0] ?? '',
       })),
       ...(workSafety ?? []).map((d) => ({
         category: 'work_safety_doc' as const,
         id: d.id,
         posto_id: d.posto_id,
         title: d.title,
-        expires_at: String(d.expires_at).slice(0, 10),
+        expires_at: String(d.expires_at).slice(0, 10).match(/^\d{4}-\d{2}-\d{2}/)?.[0] ?? '',
       })),
-    ]
+    ].filter((doc) => /^\d{4}-\d{2}-\d{2}$/.test(doc.expires_at))
 
     for (const doc of docJobs) {
       const daysLeft = daysBetweenKeys(todayKey, doc.expires_at)
@@ -820,7 +827,9 @@ Deno.serve(async (req) => {
     }
 
     for (const row of trainingRows ?? []) {
-      const expiresKey = String(row.expires_at).slice(0, 10)
+      const expiresKey =
+        String(row.expires_at).slice(0, 10).match(/^\d{4}-\d{2}-\d{2}/)?.[0] ?? ''
+      if (!expiresKey) continue
       const daysLeft = daysBetweenKeys(todayKey, expiresKey)
       if (!(DOC_MILESTONES as readonly number[]).includes(daysLeft)) continue
 

@@ -178,12 +178,19 @@ Deno.serve(async (req) => {
       return jsonResponse({ ok: true, skipped: 'no_expiry_or_file' })
     }
 
-    const expiresKey = String(document.expires_at).slice(0, 10)
+    const expiresMatch = String(document.expires_at)
+      .trim()
+      .match(/^(\d{4}-\d{2}-\d{2})/)
+    const expiresKey = expiresMatch?.[1] ?? ''
+    if (!expiresKey) {
+      return jsonResponse({ ok: true, skipped: 'invalid_expires_at' })
+    }
     const todayKey = saoPauloTodayKey()
     const daysLeft = daysBetweenKeys(todayKey, expiresKey)
 
+    // Só envia se realmente já venceu (calendário America/Sao_Paulo).
     if (daysLeft >= 0) {
-      return jsonResponse({ ok: true, skipped: 'not_expired' })
+      return jsonResponse({ ok: true, skipped: 'not_expired', days_left: daysLeft, expires_on: expiresKey })
     }
 
     const { data: already } = await admin

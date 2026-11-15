@@ -137,14 +137,19 @@ export async function saveRegulatoryDocument(input: SaveRegulatoryDocumentInput)
     }
   }
 
+  const issuedAt = String(input.issuedAt ?? '')
+    .trim()
+    .slice(0, 10)
+  const expiresAt = input.expiresAt ? String(input.expiresAt).trim().slice(0, 10) : null
+
   const row = {
     id: documentId,
     posto_id: input.postoId,
     template_key: input.templateKey ?? null,
     title: input.title.trim(),
     is_custom: input.isCustom,
-    issued_at: input.issuedAt,
-    expires_at: input.expiresAt || null,
+    issued_at: issuedAt,
+    expires_at: expiresAt || null,
     storage_path: originalPath,
     preview_storage_path: previewPath,
     file_name: input.file.name,

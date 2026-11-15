@@ -9,6 +9,7 @@ import {
   EXPIRY_STATUS_LABELS,
   formatDatePtBr,
   getDocumentExpiryStatus,
+  toDateKey,
   isPdfFile,
   NO_EXPIRY_LABEL,
   REGULATORY_MAX_FILE_BYTES,
@@ -48,15 +49,15 @@ export default function DocumentUploadCard({
   onDownload,
   actionBusy = false,
 }: DocumentUploadCardProps) {
-  const [issuedAt, setIssuedAt] = useState(document?.issued_at ?? '')
-  const [expiresAt, setExpiresAt] = useState(document?.expires_at ?? '')
+  const [issuedAt, setIssuedAt] = useState(toDateKey(document?.issued_at) ?? '')
+  const [expiresAt, setExpiresAt] = useState(toDateKey(document?.expires_at) ?? '')
   const [file, setFile] = useState<File | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [replacing, setReplacing] = useState(!document)
 
   useEffect(() => {
-    setIssuedAt(document?.issued_at ?? '')
-    setExpiresAt(document?.expires_at ?? '')
+    setIssuedAt(toDateKey(document?.issued_at) ?? '')
+    setExpiresAt(toDateKey(document?.expires_at) ?? '')
     setFile(null)
     setReplacing(!document)
     setError(null)

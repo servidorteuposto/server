@@ -35,17 +35,46 @@ export function isPdfFile(file: File) {
 
 export type DocumentExpiryStatus = 'valid' | 'expiring_soon' | 'expired' | 'no_expiry'
 
+/** Extrai YYYY-MM-DD de date/timestamptz/ISO sem deslocar o dia por fuso. */
+export function toDateKey(value: string | null | undefined): string | null {
+  if (!value) return null
+  const match = String(value)
+    .trim()
+    .match(/^(\d{4})-(\d{2})-(\d{2})/)
+  if (!match) return null
+  return `${match[1]}-${match[2]}-${match[3]}`
+}
+
+function saoPauloTodayKey() {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Sao_Paulo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date())
+  const year = parts.find((part) => part.type === 'year')?.value
+  const month = parts.find((part) => part.type === 'month')?.value
+  const day = parts.find((part) => part.type === 'day')?.value
+  if (!year || !month || !day) return new Date().toISOString().slice(0, 10)
+  return `${year}-${month}-${day}`
+}
+
+function daysBetweenKeys(fromKey: string, toKey: string) {
+  const [y1, m1, d1] = fromKey.split('-').map(Number)
+  const [y2, m2, d2] = toKey.split('-').map(Number)
+  const a = Date.UTC(y1, m1 - 1, d1)
+  const b = Date.UTC(y2, m2 - 1, d2)
+  return Math.round((b - a) / 86_400_000)
+}
+
 export function getDocumentExpiryStatus(expiresAt: string | null): DocumentExpiryStatus {
-  if (!expiresAt) return 'no_expiry'
+  const expiryKey = toDateKey(expiresAt)
+  if (!expiryKey) return 'no_expiry'
 
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
+  const daysLeft = daysBetweenKeys(saoPauloTodayKey(), expiryKey)
 
-  const expiry = new Date(`${expiresAt}T00:00:00`)
-  const diffDays = Math.ceil((expiry.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
-
-  if (diffDays < 0) return 'expired'
-  if (diffDays <= 30) return 'expiring_soon'
+  if (daysLeft < 0) return 'expired'
+  if (daysLeft <= 30) return 'expiring_soon'
   return 'valid'
 }
 
@@ -59,7 +88,8 @@ export const EXPIRY_STATUS_LABELS: Record<DocumentExpiryStatus, string> = {
 export const NO_EXPIRY_LABEL = 'Sem vencimento'
 
 export function formatDatePtBr(isoDate: string) {
-  const [year, month, day] = isoDate.split('-')
-  if (!year || !month || !day) return isoDate
+  const key = toDateKey(isoDate)
+  if (!key) return isoDate
+  const [year, month, day] = key.split('-')
   return `${day}/${month}/${year}`
 }
