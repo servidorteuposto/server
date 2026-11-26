@@ -238,6 +238,7 @@ export type AdminDrainageReport = {
   drained_at: string
   operator_full_name: string
   tank_name: string
+  tank_number: number | null
   drained_volume_liters: number | null
   water_present: boolean | null
   impurities_present: boolean | null

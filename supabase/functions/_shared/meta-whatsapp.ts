@@ -176,6 +176,10 @@ const KNOWN_TEMPLATE_SHAPES: Record<string, TemplateShape> = {
     bodyNames: ['razao', 'cnpj', 'end'],
     bodyPositional: 0,
   },
+  central_residuos: {
+    bodyNames: ['razao', 'cnpj', 'end'],
+    bodyPositional: 0,
+  },
   aviso_doc_vencido: {
     bodyNames: ['razao', 'cnpj', 'endereco', 'documento'],
     bodyPositional: 0,

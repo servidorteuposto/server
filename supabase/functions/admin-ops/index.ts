@@ -739,6 +739,7 @@ Deno.serve(async (req) => {
           drained_volume_liters,
           water_present,
           impurities_present,
+          tank_number,
           tank:diesel_tanks ( name ),
           posto:postos ( id, nome, cnpj )
         `,
@@ -752,6 +753,11 @@ Deno.serve(async (req) => {
       const reports = (data ?? []).map((row) => {
         const posto = Array.isArray(row.posto) ? row.posto[0] : row.posto
         const tank = Array.isArray(row.tank) ? row.tank[0] : row.tank
+        const tankNumberRaw = Number((row as { tank_number?: number | null }).tank_number)
+        const tankNumber =
+          Number.isFinite(tankNumberRaw) && tankNumberRaw >= 1 && tankNumberRaw <= 12
+            ? Math.trunc(tankNumberRaw)
+            : null
         return {
           id: row.id,
           posto_id: row.posto_id,
@@ -760,6 +766,7 @@ Deno.serve(async (req) => {
           drained_at: row.drained_at,
           operator_full_name: row.operator_full_name,
           tank_name: String(tank?.name ?? 'Tanque removido'),
+          tank_number: tankNumber,
           drained_volume_liters: row.drained_volume_liters,
           water_present: row.water_present,
           impurities_present: row.impurities_present,

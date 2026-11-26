@@ -220,6 +220,28 @@ Botão URL estático: **Acesse Teu Posto** → `https://www.appteuposto.com.br`
 
 Só depois da primeira inspeção em Caixa Separadora; **15 dias corridos** após o último lançamento. Se lançar de novo antes do prazo, o contador zera e o aviso não é enviado.
 
+## Modelo posto — Central de Resíduos (30 dias)
+
+Nome na WABA: `central_residuos` (Utilidade / Portuguese (BR)), params **nomeados**.
+
+Corpo:
+
+```
+A verificação na Central de Resíduos não foi realizada dentro de 30 dias.
+
+Razão Social: {{razao}}
+CNPJ: {{cnpj}}
+Endereço: {{end}}
+
+Verifique com a inspeção e realize o quanto antes!
+```
+
+Variáveis (3): `razao`, `cnpj`, `end`
+
+Botão URL estático: **Acesse Teu Posto** → `https://www.appteuposto.com.br`
+
+Só depois da primeira verificação em Central de Resíduos; **30 dias corridos** após o último lançamento. Se lançar de novo antes do prazo, o contador zera e o aviso não é enviado na data antiga.
+
 ## Modelo posto — Compressor
 
 Nome na WABA: `aviso_compressor` (Utilidade / Portuguese (BR)), params **nomeados**.

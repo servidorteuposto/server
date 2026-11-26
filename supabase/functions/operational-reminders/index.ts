@@ -9,6 +9,7 @@ import {
   assinaturaTemplate,
   assinaturaVencidaTemplate,
   caixaSeparadoraTemplate,
+  centralResiduosTemplate,
   compressorTemplate,
   cursosFuncionariosTemplate,
   docTemplate,
@@ -31,6 +32,7 @@ const DOC_MILESTONES = [30, 15, 7, 1, 0] as const
 const SUBSCRIPTION_MILESTONES = [7, 2] as const
 const METROLOGY_INTERVAL_DAYS = 15
 const SEPARATOR_BOX_INTERVAL_DAYS = 15
+const WASTE_CENTER_INTERVAL_DAYS = 30
 const COMPRESSOR_INTERVAL_DAYS = 7
 const DRAINAGE_INTERVAL_DAYS = 7
 const RAQ_INTERVAL_DAYS = 7
@@ -301,6 +303,22 @@ async function untriggeredSkipReason(
     const lastKey = toSaoPauloDateKey(lastInspection.inspected_at)
     if (lastKey && daysBetweenKeys(lastKey, todayKey) < SEPARATOR_BOX_INTERVAL_DAYS) {
       return 'separator_box_interval_reset'
+    }
+    return null
+  }
+
+  if (row.category === 'waste_center') {
+    const { data: lastInspection } = await admin
+      .from('waste_center_inspections')
+      .select('inspected_at')
+      .eq('posto_id', row.posto_id)
+      .order('inspected_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    if (!lastInspection?.inspected_at) return 'waste_center_never_submitted'
+    const lastKey = toSaoPauloDateKey(lastInspection.inspected_at)
+    if (lastKey && daysBetweenKeys(lastKey, todayKey) < WASTE_CENTER_INTERVAL_DAYS) {
+      return 'waste_center_interval_reset'
     }
     return null
   }
@@ -969,6 +987,67 @@ Deno.serve(async (req) => {
         .eq('category', 'separator_box')
         .eq('reference_id', 'posto')
         .in('posto_id', resetSeparatorPostoIds)
+    }
+
+    // --- Central de Resíduos (central_residuos): 30 dias após a última verificação ---
+    const { data: wasteCenterRows } = await admin
+      .from('waste_center_inspections')
+      .select('posto_id, inspected_at')
+      .in('posto_id', postoIds)
+      .order('inspected_at', { ascending: false })
+
+    const lastWasteCenter = new Map<string, string>()
+    for (const row of wasteCenterRows ?? []) {
+      if (!lastWasteCenter.has(row.posto_id)) lastWasteCenter.set(row.posto_id, row.inspected_at)
+    }
+
+    const resetWasteCenterPostoIds: string[] = []
+    for (const posto of activePostos) {
+      const lastAt = lastWasteCenter.get(posto.id)
+      if (!lastAt) {
+        resetWasteCenterPostoIds.push(posto.id)
+        continue
+      }
+      const lastKey = toSaoPauloDateKey(lastAt)
+      if (!lastKey) continue
+      const dueKey = addDaysToDateKey(lastKey, WASTE_CENTER_INTERVAL_DAYS)
+      if (dueKey > todayKey) {
+        resetWasteCenterPostoIds.push(posto.id)
+        continue
+      }
+
+      const milestone = `due:${dueKey}`
+      const phones = collectAvisoPhones(posto as PostoRow)
+      const tpl = centralResiduosTemplate({
+        nome: (posto as PostoRow).nome,
+        cnpj: (posto as PostoRow).cnpj,
+        endereco: formatPostoAddress(posto as PostoRow),
+        dueKey,
+      })
+      const ok = await enqueueReminder(
+        admin,
+        jobFromTemplate(
+          {
+            posto_id: posto.id,
+            category: 'waste_center',
+            reference_id: 'posto',
+            milestone,
+            phones,
+            due_on: dueKey,
+          },
+          tpl,
+        ),
+      )
+      if (ok) enqueued += 1
+    }
+
+    if (resetWasteCenterPostoIds.length) {
+      await admin
+        .from('whatsapp_reminder_queue')
+        .delete()
+        .eq('category', 'waste_center')
+        .eq('reference_id', 'posto')
+        .in('posto_id', resetWasteCenterPostoIds)
     }
 
     // --- Compressor (aviso_compressor): 7 dias após a última inspeção por nº de série ---

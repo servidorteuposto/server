@@ -1,6 +1,9 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from 'pdf-lib'
 import { formatCnpj, formatCoords, formatDateTimePtBr } from '../config/fuel-analyses'
-import { DIESEL_DRAINAGES_STORAGE_BUCKET } from '../config/diesel-drainages'
+import {
+  DIESEL_DRAINAGES_STORAGE_BUCKET,
+  formatDieselTankNumber,
+} from '../config/diesel-drainages'
 import { type DieselDrainageReport } from './diesel-drainages'
 import { getSignedObjectBytes } from './object-storage'
 import { embedRasterImage } from './pdf-embed-image'
@@ -294,6 +297,7 @@ export function generateDrainageSpreadsheetCsv(
   const headers = [
     'Data e horario',
     'Tanque',
+    'Numero do tanque',
     'Operador',
     'Presenca de agua',
     'Presenca de impurezas',
@@ -319,6 +323,7 @@ export function generateDrainageSpreadsheetCsv(
     return [
       formatDateTimePtBr(report.drained_at),
       report.tank?.name ?? 'Tanque removido',
+      formatDieselTankNumber(report.tank_number) ?? '',
       report.operator_full_name,
       formatYesNo(report.water_present),
       formatYesNo(report.impurities_present),
@@ -387,7 +392,10 @@ export async function generateDrainagePrintPdf(
     }
     drawPageChrome(ctx)
 
-    const tankName = report.tank?.name ?? 'Tanque removido'
+    const tankNumberLabel = formatDieselTankNumber(report.tank_number)
+    const tankName = tankNumberLabel
+      ? `${report.tank?.name ?? 'Tanque removido'} · nº ${tankNumberLabel}`
+      : (report.tank?.name ?? 'Tanque removido')
 
     ctx.y = drawCenteredBrandLogo(ctx.page, brandLogo, ctx.y)
 
@@ -427,6 +435,7 @@ export async function generateDrainagePrintPdf(
 
     drawHeading(ctx, '1. Dados da drenagem')
     drawKeyValue(ctx, 'Tanque', tankName)
+    if (tankNumberLabel) drawKeyValue(ctx, 'Numero do tanque', tankNumberLabel)
     drawKeyValue(ctx, 'Presenca de agua', formatYesNo(report.water_present))
     drawKeyValue(ctx, 'Presenca de impurezas', formatYesNo(report.impurities_present))
     drawKeyValue(ctx, 'Quantidade drenada', formatLiters(report.drained_volume_liters))

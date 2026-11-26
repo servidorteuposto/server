@@ -12,6 +12,7 @@ import { getMyPostoSettings, getPostoPhotoUrl } from '../lib/posto-profile'
 import { MenuIcon } from './MenuIcons'
 import SeparatorBoxInspectionPage from '../pages/SeparatorBoxInspectionPage'
 import CompressorInspectionPage from '../pages/CompressorInspectionPage'
+import WasteCenterInspectionPage from '../pages/WasteCenterInspectionPage'
 import DieselDrainagesPage from '../pages/DieselDrainagesPage'
 import DirectRegisterPage from '../pages/DirectRegisterPage'
 import FuelAnalysesPage from '../pages/FuelAnalysesPage'
@@ -326,6 +327,9 @@ export default function AppShell({
     }
     if (activeMenuId === 'relatorios-drenagens-diesel') {
       return <DieselDrainagesPage isReadOnly={isReadOnly} />
+    }
+    if (activeMenuId === 'central-residuos') {
+      return <WasteCenterInspectionPage isReadOnly={isReadOnly} />
     }
     if (activeMenuId === 'inspecao-compressor') {
       return <CompressorInspectionPage isReadOnly={isReadOnly} />

@@ -8,6 +8,16 @@ export const RESIDUES_CONFIRMATION_LABEL =
 /** Periodicidade obrigatória da drenagem (dias). */
 export const DIESEL_DRAINAGE_INTERVAL_DAYS = 7
 
+/** Números físicos de tanque selecionáveis no lançamento. */
+export const DIESEL_TANK_NUMBERS = Array.from({ length: 12 }, (_, index) => index + 1)
+
+export function formatDieselTankNumber(value: number | null | undefined) {
+  if (value == null || !Number.isFinite(value)) return null
+  const n = Math.trunc(Number(value))
+  if (n < 1 || n > 12) return null
+  return String(n).padStart(2, '0')
+}
+
 export const DRAINAGE_TIME_ZONE = 'America/Sao_Paulo'
 
 export type DieselTankTypeKey = Exclude<FuelProductKey, 'gnv'>

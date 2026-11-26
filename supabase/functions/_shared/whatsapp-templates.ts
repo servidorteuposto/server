@@ -32,6 +32,7 @@ export const POSTO_TEMPLATES = {
   metrologia: 'aviso_metrologia',
   caixaSeparadora: 'aviso_caixa_separadora',
   compressor: 'aviso_compressor',
+  centralResiduos: 'central_residuos',
   raqFora: 'aviso_raq_fora',
   metrologiaFora: 'aviso_metrologia_fora',
   fechado: 'aviso_fechado',
@@ -360,6 +361,26 @@ export function compressorTemplate(input: {
       p('end', formatEndereco(input.endereco)),
     ],
     summary: `aviso_compressor: ${razao} · ${formatDateKeyPtBr(input.dueKey)}`,
+  }
+}
+
+/** central_residuos: {{razao}} {{cnpj}} {{end}} */
+export function centralResiduosTemplate(input: {
+  nome: string
+  cnpj?: string | null
+  endereco?: string | null
+  dueKey: string
+}): TemplatePayload {
+  const razao = input.nome.trim() || 'Posto'
+  return {
+    name: POSTO_TEMPLATES.centralResiduos,
+    language: WA_LANG,
+    bodyParams: [
+      p('razao', razao),
+      p('cnpj', formatCnpj(input.cnpj)),
+      p('end', formatEndereco(input.endereco)),
+    ],
+    summary: `central_residuos: ${razao} · ${formatDateKeyPtBr(input.dueKey)}`,
   }
 }
 

@@ -8,6 +8,7 @@ export const LOGICAL_BUCKETS = [
   'diesel-drainages',
   'compressor-inspections',
   'separator-box-inspections',
+  'waste-center-inspections',
   'nozzle-metrology',
   'mandatory-equipments',
   'mandatory-plates',

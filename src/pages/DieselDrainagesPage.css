@@ -223,6 +223,65 @@
   background: var(--white);
 }
 
+.diesel-tank-number {
+  display: grid;
+  gap: 0.45rem;
+  margin-bottom: 0.85rem;
+}
+
+.diesel-tank-number__scroll {
+  width: 100%;
+  max-width: 12rem;
+  max-height: 11.5rem;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.4rem;
+  border: 1px solid var(--gray-300);
+  border-radius: 10px;
+  background: #f8fbff;
+}
+
+.diesel-tank-number__option {
+  appearance: none;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 0.55rem 0.7rem;
+  background: var(--white);
+  color: var(--blue-dark);
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-align: center;
+  cursor: pointer;
+}
+
+.diesel-tank-number__option:hover:not(:disabled) {
+  border-color: rgba(10, 50, 104, 0.25);
+  background: #eef5ff;
+}
+
+.diesel-tank-number__option--selected,
+.diesel-tank-number__option--selected:hover:not(:disabled) {
+  border-color: #0a3268;
+  background: #0a3268;
+  color: #fff;
+}
+
+.diesel-tank-number__option:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.diesel-tank-number__hint {
+  color: var(--gray-600);
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
 .diesel-observations {
   resize: vertical;
   min-height: 96px;

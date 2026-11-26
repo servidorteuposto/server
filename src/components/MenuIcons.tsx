@@ -73,6 +73,16 @@ const icons: Record<MenuId, (props: IconProps) => ReactNode> = {
       <path d="M7 16h6" />
     </IconBase>
   ),
+  'central-residuos': ({ className }) => (
+    <IconBase className={className}>
+      <path d="M3 7h18" />
+      <path d="M6 7V5h12v2" />
+      <path d="M5 7l1.2 13h11.6L19 7" />
+      <path d="M10 11v5" />
+      <path d="M14 11v5" />
+      <circle cx="12" cy="18.5" r="0.8" />
+    </IconBase>
+  ),
   'inspecao-compressor': ({ className }) => (
     <IconBase className={className}>
       <rect x="4" y="8" width="16" height="10" rx="2" />

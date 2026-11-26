@@ -23,6 +23,7 @@ export type DieselDrainageReport = {
   id: string
   posto_id: string
   tank_id: string
+  tank_number: number | null
   drained_at: string
   operator_full_name: string
   operator_cpf: string | null
@@ -45,6 +46,7 @@ export type DieselDrainageReport = {
 export type SaveDieselDrainageInput = {
   postoId: string
   tankId: string
+  tankNumber: number
   drainedAt: string
   operatorFullName: string
   observations: string
@@ -182,7 +184,13 @@ export async function listDieselDrainageReports(postoId: string) {
     .order('drained_at', { ascending: false })
 
   if (error) throw error
-  return (data ?? []) as DieselDrainageReport[]
+  return ((data ?? []) as DieselDrainageReport[]).map((row) => ({
+    ...row,
+    tank_number:
+      row.tank_number == null || !Number.isFinite(Number(row.tank_number))
+        ? null
+        : Math.trunc(Number(row.tank_number)),
+  }))
 }
 
 export async function getDrainageSignatureUrl(path: string) {
@@ -221,12 +229,18 @@ export async function saveDieselDrainageReport(input: SaveDieselDrainageInput) {
     )
     uploadedPaths.push(photoPath)
 
+    const tankNumber = Math.trunc(Number(input.tankNumber))
+    if (!Number.isFinite(tankNumber) || tankNumber < 1 || tankNumber > 12) {
+      throw new Error('invalid_tank_number')
+    }
+
     const { data, error } = await supabase
       .from('diesel_drainage_reports')
       .insert({
         id: reportId,
         posto_id: input.postoId,
         tank_id: input.tankId,
+        tank_number: tankNumber,
         drained_at: input.drainedAt,
         operator_full_name: input.operatorFullName.trim(),
         operator_cpf: null,
@@ -247,7 +261,14 @@ export async function saveDieselDrainageReport(input: SaveDieselDrainageInput) {
       .single()
 
     if (error) throw error
-    return data as DieselDrainageReport
+    const saved = data as DieselDrainageReport
+    return {
+      ...saved,
+      tank_number:
+        saved.tank_number == null || !Number.isFinite(Number(saved.tank_number))
+          ? tankNumber
+          : Math.trunc(Number(saved.tank_number)),
+    }
   } catch (error) {
     await removeObjects(DIESEL_DRAINAGES_STORAGE_BUCKET, uploadedPaths)
     throw error

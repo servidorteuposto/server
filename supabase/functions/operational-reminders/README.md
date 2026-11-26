@@ -19,6 +19,7 @@ Edge Function que envia avisos WhatsApp (templates) para os números `aviso_what
 | Assinatura vencida | `aviso_assinatura_vencida` | quando o admin pausa o acesso ou o plano expira |
 | Metrologia | `aviso_metrologia` | só depois da primeira verificação; 15 dias depois do último lançamento |
 | Caixa separadora | `aviso_caixa_separadora` | só depois da primeira inspeção; 15 dias corridos depois do último lançamento (contador zera se lançar de novo) |
+| Central de Resíduos | `central_residuos` | só depois da primeira verificação; 30 dias corridos depois do último lançamento (contador zera se lançar de novo) |
 | Compressor | `aviso_compressor` | só depois da primeira inspeção; 7 dias corridos por nº de série (contador zera se lançar de novo; pausa se a última inspeção da série estiver em manutenção) |
 | RAQ fora das especificações | `aviso_raq_fora` | no lançamento inapto (envia na hora; se a Meta falhar, fica na fila) |
 | Metrologia em ±100 | `aviso_fechado` | volumetria mín. ou máx. ≤ −100 ou ≥ +100 (envia na hora; se a Meta falhar, fica na fila) |

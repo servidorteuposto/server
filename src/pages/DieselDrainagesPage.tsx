@@ -3,7 +3,9 @@ import LiveCameraCapture from '../components/fuel-analyses/LiveCameraCapture'
 import SignaturePad from '../components/fuel-analyses/SignaturePad'
 import {
   buildTankDrainageSchedules,
+  DIESEL_TANK_NUMBERS,
   formatDateKeyPtBr,
+  formatDieselTankNumber,
   isDieselTankTypeLabel,
   RESIDUES_CONFIRMATION_LABEL,
   type DrainageSchedule,
@@ -53,6 +55,7 @@ type DieselDrainageFormDraft = {
   v: 1
   savedAt: string
   tankId: string
+  tankNumber: number | null
   operatorName: string
   waterPresent: boolean | null
   impuritiesPresent: boolean | null
@@ -77,6 +80,12 @@ function isDieselDrainageFormDraft(value: unknown): value is DieselDrainageFormD
     draft.v === 1 &&
     typeof draft.savedAt === 'string' &&
     typeof draft.tankId === 'string' &&
+    (draft.tankNumber === null ||
+      draft.tankNumber === undefined ||
+      (typeof draft.tankNumber === 'number' &&
+        Number.isInteger(draft.tankNumber) &&
+        draft.tankNumber >= 1 &&
+        draft.tankNumber <= 12)) &&
     typeof draft.operatorName === 'string' &&
     (draft.waterPresent === true || draft.waterPresent === false || draft.waterPresent === null) &&
     (draft.impuritiesPresent === true ||
@@ -90,6 +99,7 @@ function isDieselDrainageFormDraft(value: unknown): value is DieselDrainageFormD
 }
 
 function isMeaningfulDraft(input: {
+  tankNumber: number | null
   operatorName: string
   waterPresent: boolean | null
   impuritiesPresent: boolean | null
@@ -98,6 +108,7 @@ function isMeaningfulDraft(input: {
   observations: string
   residuesConfirmed: boolean
 }) {
+  if (input.tankNumber != null) return true
   if (input.operatorName.trim()) return true
   if (input.waterPresent !== null) return true
   if (input.impuritiesPresent !== null) return true
@@ -151,6 +162,7 @@ export default function DieselDrainagesPage({ isReadOnly }: DieselDrainagesPageP
   const [formError, setFormError] = useState<string | null>(null)
 
   const [tankId, setTankId] = useState('')
+  const [tankNumber, setTankNumber] = useState<number | null>(null)
   const [operatorName, setOperatorName] = useState('')
   const [waterPresent, setWaterPresent] = useState<boolean | null>(null)
   const [impuritiesPresent, setImpuritiesPresent] = useState<boolean | null>(null)
@@ -225,6 +237,13 @@ export default function DieselDrainagesPage({ isReadOnly }: DieselDrainagesPageP
     (stored: DieselDrainageFormDraft, tankRows: DieselTank[]) => {
       const tankOk = stored.tankId && tankRows.some((tank) => tank.id === stored.tankId)
       if (tankOk) setTankId(stored.tankId)
+      setTankNumber(
+        typeof stored.tankNumber === 'number' &&
+          stored.tankNumber >= 1 &&
+          stored.tankNumber <= 12
+          ? stored.tankNumber
+          : null,
+      )
       setOperatorName(stored.operatorName)
       setWaterPresent(stored.waterPresent)
       setImpuritiesPresent(stored.impuritiesPresent)
@@ -273,6 +292,7 @@ export default function DieselDrainagesPage({ isReadOnly }: DieselDrainagesPageP
     if (!draftHydrated || !postoId || isReadOnly) return
 
     const payload = {
+      tankNumber,
       operatorName,
       waterPresent,
       impuritiesPresent,
@@ -290,6 +310,7 @@ export default function DieselDrainagesPage({ isReadOnly }: DieselDrainagesPageP
       }
       const draft = buildDieselDrainageDraft({
         tankId,
+        tankNumber,
         operatorName,
         waterPresent,
         impuritiesPresent,
@@ -311,6 +332,7 @@ export default function DieselDrainagesPage({ isReadOnly }: DieselDrainagesPageP
     postoId,
     isReadOnly,
     tankId,
+    tankNumber,
     operatorName,
     waterPresent,
     impuritiesPresent,
@@ -343,6 +365,7 @@ export default function DieselDrainagesPage({ isReadOnly }: DieselDrainagesPageP
   }, [])
 
   const hasDraft = isMeaningfulDraft({
+    tankNumber,
     operatorName,
     waterPresent,
     impuritiesPresent,
@@ -355,6 +378,7 @@ export default function DieselDrainagesPage({ isReadOnly }: DieselDrainagesPageP
   function persistDraftNow() {
     if (!postoId || isReadOnly || !draftHydrated) return
     const payload = {
+      tankNumber,
       operatorName,
       waterPresent,
       impuritiesPresent,
@@ -371,6 +395,7 @@ export default function DieselDrainagesPage({ isReadOnly }: DieselDrainagesPageP
     }
     const draft = buildDieselDrainageDraft({
       tankId,
+      tankNumber,
       operatorName,
       waterPresent,
       impuritiesPresent,
@@ -397,6 +422,7 @@ export default function DieselDrainagesPage({ isReadOnly }: DieselDrainagesPageP
   }
 
   function resetDrainageForm() {
+    setTankNumber(null)
     setOperatorName('')
     setWaterPresent(null)
     setImpuritiesPresent(null)
@@ -557,6 +583,10 @@ export default function DieselDrainagesPage({ isReadOnly }: DieselDrainagesPageP
       setFormError('Selecione o tipo de tanque da drenagem.')
       return
     }
+    if (tankNumber == null || tankNumber < 1 || tankNumber > 12) {
+      setFormError('Selecione o número do tanque (01 a 12).')
+      return
+    }
     if (!operatorName.trim()) {
       setFormError('Informe o nome completo do operador.')
       return
@@ -600,6 +630,7 @@ export default function DieselDrainagesPage({ isReadOnly }: DieselDrainagesPageP
       const saved = await saveDieselDrainageReport({
         postoId,
         tankId,
+        tankNumber,
         drainedAt,
         operatorFullName: operatorName,
         observations,
@@ -638,9 +669,9 @@ export default function DieselDrainagesPage({ isReadOnly }: DieselDrainagesPageP
         <div className="reg-docs-page__header-text">
           <h1>Drenagens dos Tanques</h1>
           <p>
-            Selecione o tanque (os mesmos combustíveis do RAQ, salvo GNV), registre a drenagem com
-            foto do local (data/hora e coordenadas), operador e assinatura. O ciclo é semanal: há
-            aviso 1 dia antes e no dia do vencimento.
+            Selecione o combustível e o número do tanque (01 a 12), registre a drenagem com foto do
+            local (data/hora e coordenadas), operador e assinatura. O ciclo é semanal: há aviso 1 dia
+            antes e no dia do vencimento.
           </p>
         </div>
         {reports.length > 0 && (
@@ -817,14 +848,14 @@ export default function DieselDrainagesPage({ isReadOnly }: DieselDrainagesPageP
             <>
               <div className="diesel-fields">
                 <label className="reg-doc-form__field">
-                  <span>Tanque *</span>
+                  <span>Tipo de tanque *</span>
                   <select
                     value={tankId}
                     onChange={(event) => setTankId(event.target.value)}
                     disabled={busy}
                     required
                   >
-                    <option value="">Selecione o tanque</option>
+                    <option value="">Selecione o combustível</option>
                     {selectableTanks.map((tank) => (
                       <option key={tank.id} value={tank.id}>
                         {tank.name}
@@ -843,6 +874,42 @@ export default function DieselDrainagesPage({ isReadOnly }: DieselDrainagesPageP
                     required
                   />
                 </label>
+              </div>
+
+              <div className="reg-doc-form__field diesel-tank-number">
+                <span>Número do tanque *</span>
+                <div
+                  className="diesel-tank-number__scroll"
+                  role="listbox"
+                  aria-label="Número do tanque de 01 a 12"
+                >
+                  {DIESEL_TANK_NUMBERS.map((number) => {
+                    const selected = tankNumber === number
+                    return (
+                      <button
+                        key={number}
+                        type="button"
+                        role="option"
+                        aria-selected={selected}
+                        className={
+                          selected
+                            ? 'diesel-tank-number__option diesel-tank-number__option--selected'
+                            : 'diesel-tank-number__option'
+                        }
+                        onClick={() => setTankNumber(number)}
+                        disabled={busy}
+                      >
+                        {formatDieselTankNumber(number)}
+                      </button>
+                    )
+                  })}
+                </div>
+                <small className="diesel-tank-number__hint">
+                  Role a lista e toque no número do tanque (01 a 12).
+                  {tankNumber != null
+                    ? ` Selecionado: ${formatDieselTankNumber(tankNumber)}.`
+                    : ''}
+                </small>
               </div>
 
               <div className="diesel-fields">
@@ -1008,7 +1075,11 @@ export default function DieselDrainagesPage({ isReadOnly }: DieselDrainagesPageP
                   <div>
                     <h3>{formatDateTimePtBr(report.drained_at)}</h3>
                     <p>
-                      Tanque: {report.tank?.name ?? 'Tanque removido'} · Operador{' '}
+                      Tanque: {report.tank?.name ?? 'Tanque removido'}
+                      {formatDieselTankNumber(report.tank_number)
+                        ? ` nº ${formatDieselTankNumber(report.tank_number)}`
+                        : ''}{' '}
+                      · Operador{' '}
                       {report.operator_full_name}
                     </p>
                     {report.drained_volume_liters != null && (
@@ -1177,7 +1248,12 @@ function DrainageDetailsModal({
           </div>
           <div>
             <dt>Tanque</dt>
-            <dd>{report.tank?.name ?? 'Tanque removido'}</dd>
+            <dd>
+              {report.tank?.name ?? 'Tanque removido'}
+              {formatDieselTankNumber(report.tank_number)
+                ? ` · nº ${formatDieselTankNumber(report.tank_number)}`
+                : ''}
+            </dd>
           </div>
           <div>
             <dt>Operador</dt>

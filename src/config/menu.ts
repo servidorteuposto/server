@@ -5,6 +5,7 @@ export type MenuId =
   | 'equipamentos-obrigatorios'
   | 'verificacao-metrologica-bicos'
   | 'relatorios-drenagens-diesel'
+  | 'central-residuos'
   | 'inspecao-compressor'
   | 'vistoria-caixa-separadora'
   | 'placas-obrigatorias'
@@ -53,6 +54,11 @@ export const MENU_ITEMS: MenuItem[] = [
     id: 'relatorios-drenagens-diesel',
     label: 'Drenagens dos Tanques',
     description: 'Relatórios e registros de drenagens dos tanques de combustível.',
+  },
+  {
+    id: 'central-residuos',
+    label: 'Central de Resíduos',
+    description: 'Verificação do recolhimento com fotos ao vivo e aviso WhatsApp a cada 30 dias.',
   },
   {
     id: 'inspecao-compressor',

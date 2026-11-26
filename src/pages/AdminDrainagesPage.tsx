@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import ConfirmDialog from '../components/regulatory/ConfirmDialog'
+import { formatDieselTankNumber } from '../config/diesel-drainages'
 import { formatDateTimePtBr } from '../config/fuel-analyses'
 import {
   deleteAdminDrainageReport,
@@ -79,6 +80,7 @@ export default function AdminDrainagesPage() {
         row.posto_nome,
         row.operator_full_name,
         row.tank_name,
+        formatDieselTankNumber(row.tank_number) ?? '',
         formatCnpj(row.posto_cnpj),
         formatDateTimePtBr(row.drained_at),
       ]
@@ -195,7 +197,12 @@ export default function AdminDrainagesPage() {
                   </div>
                   <div>
                     <dt>Tanque</dt>
-                    <dd>{row.tank_name}</dd>
+                    <dd>
+                      {row.tank_name}
+                      {formatDieselTankNumber(row.tank_number)
+                        ? ` · nº ${formatDieselTankNumber(row.tank_number)}`
+                        : ''}
+                    </dd>
                   </div>
                   <div>
                     <dt>Operador</dt>
@@ -236,7 +243,7 @@ export default function AdminDrainagesPage() {
         title="Excluir drenagem"
         message={
           deleteTarget
-            ? `Excluir a drenagem de ${deleteTarget.posto_nome} (CNPJ ${formatCnpj(deleteTarget.posto_cnpj)}), tanque ${deleteTarget.tank_name}, lançada em ${formatDateTimePtBr(deleteTarget.drained_at)}? Essa ação não pode ser desfeita.`
+            ? `Excluir a drenagem de ${deleteTarget.posto_nome} (CNPJ ${formatCnpj(deleteTarget.posto_cnpj)}), tanque ${deleteTarget.tank_name}${formatDieselTankNumber(deleteTarget.tank_number) ? ` nº ${formatDieselTankNumber(deleteTarget.tank_number)}` : ''}, lançada em ${formatDateTimePtBr(deleteTarget.drained_at)}? Essa ação não pode ser desfeita.`
             : ''
         }
         confirmLabel="Excluir"
