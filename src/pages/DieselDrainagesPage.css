@@ -312,6 +312,8 @@
   display: flex;
   flex-direction: column;
   gap: 0.65rem;
+  min-width: 0;
+  overflow: hidden;
   padding: 0.7rem 0.75rem;
   border: 1px solid rgba(61, 143, 212, 0.2);
   border-radius: 10px;
@@ -320,6 +322,8 @@
 
 .diesel-history__card > div:first-child {
   min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .diesel-history__card h3 {
@@ -330,9 +334,12 @@
 }
 
 .diesel-history__card p {
+  margin: 0;
   font-size: 0.76rem;
   color: var(--gray-600);
   line-height: 1.35;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .diesel-history__card .btn {
@@ -373,8 +380,11 @@
 }
 
 .diesel-details__meta dd {
+  min-width: 0;
   font-size: 0.9rem;
   color: var(--gray-600);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .diesel-details__signature {
