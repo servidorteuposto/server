@@ -865,6 +865,26 @@ export default function DieselDrainagesPage({ isReadOnly }: DieselDrainagesPageP
                 </label>
 
                 <label className="reg-doc-form__field">
+                  <span>Número do tanque *</span>
+                  <select
+                    value={tankNumber == null ? '' : String(tankNumber)}
+                    onChange={(event) => {
+                      const value = event.target.value
+                      setTankNumber(value ? Number(value) : null)
+                    }}
+                    disabled={busy}
+                    required
+                  >
+                    <option value="">Selecione 01 a 12</option>
+                    {DIESEL_TANK_NUMBERS.map((number) => (
+                      <option key={number} value={number}>
+                        {formatDieselTankNumber(number)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="reg-doc-form__field">
                   <span>Nome do operador *</span>
                   <input
                     type="text"
@@ -874,42 +894,6 @@ export default function DieselDrainagesPage({ isReadOnly }: DieselDrainagesPageP
                     required
                   />
                 </label>
-              </div>
-
-              <div className="reg-doc-form__field diesel-tank-number">
-                <span>Número do tanque *</span>
-                <div
-                  className="diesel-tank-number__scroll"
-                  role="listbox"
-                  aria-label="Número do tanque de 01 a 12"
-                >
-                  {DIESEL_TANK_NUMBERS.map((number) => {
-                    const selected = tankNumber === number
-                    return (
-                      <button
-                        key={number}
-                        type="button"
-                        role="option"
-                        aria-selected={selected}
-                        className={
-                          selected
-                            ? 'diesel-tank-number__option diesel-tank-number__option--selected'
-                            : 'diesel-tank-number__option'
-                        }
-                        onClick={() => setTankNumber(number)}
-                        disabled={busy}
-                      >
-                        {formatDieselTankNumber(number)}
-                      </button>
-                    )
-                  })}
-                </div>
-                <small className="diesel-tank-number__hint">
-                  Toque no número do tanque (01 a 12).
-                  {tankNumber != null
-                    ? ` Selecionado: ${formatDieselTankNumber(tankNumber)}.`
-                    : ''}
-                </small>
               </div>
 
               <div className="diesel-fields">
