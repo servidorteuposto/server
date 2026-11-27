@@ -393,13 +393,14 @@ export async function generateDrainagePrintPdf(
     drawPageChrome(ctx)
 
     const tankNumberLabel = formatDieselTankNumber(report.tank_number)
-    const tankName = tankNumberLabel
-      ? `${report.tank?.name ?? 'Tanque removido'} · nº ${tankNumberLabel}`
-      : (report.tank?.name ?? 'Tanque removido')
+    const tankTypeName = report.tank?.name ?? 'Tanque removido'
+    const titleTank = tankNumberLabel
+      ? `${tankTypeName} · nº ${tankNumberLabel}`
+      : tankTypeName
 
     ctx.y = drawCenteredBrandLogo(ctx.page, brandLogo, ctx.y)
 
-    ctx.page.drawText(sanitize(`Drenagem - ${tankName}`), {
+    ctx.page.drawText(sanitize(`Drenagem - ${titleTank}`), {
       x: MARGIN_X,
       y: ctx.y,
       size: 15,
@@ -434,8 +435,8 @@ export async function generateDrainagePrintPdf(
     ctx.y -= 4
 
     drawHeading(ctx, '1. Dados da drenagem')
-    drawKeyValue(ctx, 'Tanque', tankName)
-    if (tankNumberLabel) drawKeyValue(ctx, 'Numero do tanque', tankNumberLabel)
+    drawKeyValue(ctx, 'Tanque', tankTypeName)
+    drawKeyValue(ctx, 'Numero do tanque', tankNumberLabel ?? '-')
     drawKeyValue(ctx, 'Presenca de agua', formatYesNo(report.water_present))
     drawKeyValue(ctx, 'Presenca de impurezas', formatYesNo(report.impurities_present))
     drawKeyValue(ctx, 'Quantidade drenada', formatLiters(report.drained_volume_liters))

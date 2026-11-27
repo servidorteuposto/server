@@ -225,20 +225,17 @@
 
 .diesel-tank-number {
   display: grid;
-  gap: 0.45rem;
+  gap: 0.4rem;
   margin-bottom: 0.85rem;
 }
 
 .diesel-tank-number__scroll {
   width: 100%;
-  max-width: 12rem;
-  max-height: 11.5rem;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
-  overscroll-behavior: contain;
+  max-width: 18rem;
   display: grid;
-  gap: 0.35rem;
-  padding: 0.4rem;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.3rem;
+  padding: 0.35rem;
   border: 1px solid var(--gray-300);
   border-radius: 10px;
   background: #f8fbff;
@@ -247,14 +244,15 @@
 .diesel-tank-number__option {
   appearance: none;
   border: 1px solid transparent;
-  border-radius: 8px;
-  padding: 0.55rem 0.7rem;
+  border-radius: 7px;
+  min-height: 2.1rem;
+  padding: 0.3rem 0.2rem;
   background: var(--white);
   color: var(--blue-dark);
   font: inherit;
-  font-size: 1.05rem;
+  font-size: 0.9rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
   text-align: center;
   cursor: pointer;
 }

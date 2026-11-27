@@ -905,7 +905,7 @@ export default function DieselDrainagesPage({ isReadOnly }: DieselDrainagesPageP
                   })}
                 </div>
                 <small className="diesel-tank-number__hint">
-                  Role a lista e toque no número do tanque (01 a 12).
+                  Toque no número do tanque (01 a 12).
                   {tankNumber != null
                     ? ` Selecionado: ${formatDieselTankNumber(tankNumber)}.`
                     : ''}
