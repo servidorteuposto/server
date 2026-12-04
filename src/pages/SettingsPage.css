@@ -63,6 +63,33 @@
   background: var(--white);
 }
 
+.aviso-wa-field__row {
+  display: grid;
+  grid-template-columns: minmax(7.5rem, 8.6rem) auto minmax(0, 1fr);
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.aviso-wa-field__country {
+  width: 100%;
+  min-width: 0;
+  padding: 0.55rem 0.45rem;
+  font-size: 0.82rem !important;
+}
+
+.aviso-wa-field__prefix {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--gray-600);
+  white-space: nowrap;
+  padding: 0 0.1rem;
+}
+
+.aviso-wa-field__input {
+  width: 100%;
+  min-width: 0;
+}
+
 .settings-page .reg-doc-form__field select {
   appearance: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%236b7280' d='M1.4 1.4 6 6l4.6-4.6L12 2.8 6 8 0 2.8z'/%3E%3C/svg%3E");

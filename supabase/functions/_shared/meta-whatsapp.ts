@@ -6,10 +6,8 @@ export function onlyDigits(value: string) {
 
 /**
  * Normaliza para dígitos E.164 sem +.
- * - BR com DDI `55…` mantém
- * - ES com DDI `34…` mantém (ex.: 34617054564)
- * - BR local (10/11 dígitos sem DDI) recebe prefixo `55`
- * - Outros internacionais já com DDI (11–15) mantêm
+ * - BR `55…`, ES `34…`, AR `54…`, EUA `1…` (NANP) mantêm
+ * - BR local legado (10/11 sem DDI) recebe prefixo `55`
  */
 export function normalizeWaPhone(phone: string) {
   const digits = onlyDigits(phone)
@@ -18,13 +16,17 @@ export function normalizeWaPhone(phone: string) {
   // Brasil com DDI
   if (digits.startsWith('55') && digits.length >= 12 && digits.length <= 13) return digits
 
-  // Espanha com DDI (34 + 9 dígitos do móvel = 11)
+  // Espanha com DDI (34 + 9 dígitos)
   if (digits.startsWith('34') && digits.length >= 11 && digits.length <= 12) return digits
 
-  // BR local: DDD + número (não confundir com ES `34…`)
-  if (!digits.startsWith('34') && (digits.length === 10 || digits.length === 11)) {
-    return `55${digits}`
-  }
+  // Argentina com DDI
+  if (digits.startsWith('54') && digits.length >= 12 && digits.length <= 15) return digits
+
+  // EUA / NANP: 1 + área (2–9) + 7 dígitos
+  if (/^1[2-9]\d{9}$/.test(digits)) return digits
+
+  // BR local legado: DDD + número
+  if (digits.length === 10 || digits.length === 11) return `55${digits}`
 
   // Outros internacionais já com DDI
   if (digits.length >= 11 && digits.length <= 15) return digits

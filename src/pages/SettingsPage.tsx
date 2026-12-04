@@ -1,4 +1,7 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react'
+import AvisoWhatsappField, {
+  avisoWhatsappToStorage,
+} from '../components/AvisoWhatsappField'
 import { formatCnpj, formatCoords } from '../config/fuel-analyses'
 import {
   POSTO_PHOTO_MAX_BYTES,
@@ -8,6 +11,11 @@ import {
   isImageFile,
   stripCep,
 } from '../config/posto-settings'
+import {
+  isValidWhatsappE164Input,
+  parseStoredWhatsapp,
+  type WhatsappCountryCode,
+} from '../config/whatsapp-phone'
 import {
   getMyPostoSettings,
   getPostoPhotoUrl,
@@ -19,6 +27,15 @@ import { getMySubscription, type MySubscription } from '../lib/subscription'
 import '../pages/RegulatoryDocumentsPage.css'
 import './SettingsPage.css'
 
+type AvisoSlot = {
+  country: WhatsappCountryCode
+  national: string
+}
+
+function emptyAvisoSlot(): AvisoSlot {
+  return { country: 'BR', national: '' }
+}
+
 function formatDatePtBr(value: string | null | undefined) {
   if (!value) return '—'
   const date = new Date(value)
@@ -28,19 +45,6 @@ function formatDatePtBr(value: string | null | undefined) {
     month: '2-digit',
     year: 'numeric',
   })
-}
-
-function formatPhone(value: string) {
-  const digits = value.replace(/\D/g, '').slice(0, 11)
-  if (digits.length <= 10) {
-    return digits.replace(/^(\d{2})(\d)/, '($1) $2').replace(/(\d{4})(\d)/, '$1-$2')
-  }
-  return digits.replace(/^(\d{2})(\d)/, '($1) $2').replace(/(\d{5})(\d)/, '$1-$2')
-}
-
-function isValidWhatsappPhone(value: string) {
-  const digits = value.replace(/\D/g, '')
-  return digits.length === 0 || digits.length === 10 || digits.length === 11
 }
 
 type SettingsPageProps = {
@@ -67,11 +71,11 @@ export default function SettingsPage({ isReadOnly }: SettingsPageProps) {
   const [uf, setUf] = useState('')
   const [latitude, setLatitude] = useState('')
   const [longitude, setLongitude] = useState('')
-  const [avisoWhatsapp1, setAvisoWhatsapp1] = useState('')
-  const [avisoWhatsapp2, setAvisoWhatsapp2] = useState('')
-  const [avisoWhatsapp3, setAvisoWhatsapp3] = useState('')
-  const [avisoWhatsapp4, setAvisoWhatsapp4] = useState('')
-  const [avisoWhatsapp5, setAvisoWhatsapp5] = useState('')
+  const [aviso1, setAviso1] = useState<AvisoSlot>(emptyAvisoSlot)
+  const [aviso2, setAviso2] = useState<AvisoSlot>(emptyAvisoSlot)
+  const [aviso3, setAviso3] = useState<AvisoSlot>(emptyAvisoSlot)
+  const [aviso4, setAviso4] = useState<AvisoSlot>(emptyAvisoSlot)
+  const [aviso5, setAviso5] = useState<AvisoSlot>(emptyAvisoSlot)
   const [photoFile, setPhotoFile] = useState<File | null>(null)
   const [photoPreview, setPhotoPreview] = useState<string | null>(null)
   const [removePhoto, setRemovePhoto] = useState(false)
@@ -93,11 +97,11 @@ export default function SettingsPage({ isReadOnly }: SettingsPageProps) {
     setUf(data.uf ?? '')
     setLatitude(data.latitude != null ? String(data.latitude) : '')
     setLongitude(data.longitude != null ? String(data.longitude) : '')
-    setAvisoWhatsapp1(data.aviso_whatsapp_1 ? formatPhone(data.aviso_whatsapp_1) : '')
-    setAvisoWhatsapp2(data.aviso_whatsapp_2 ? formatPhone(data.aviso_whatsapp_2) : '')
-    setAvisoWhatsapp3(data.aviso_whatsapp_3 ? formatPhone(data.aviso_whatsapp_3) : '')
-    setAvisoWhatsapp4(data.aviso_whatsapp_4 ? formatPhone(data.aviso_whatsapp_4) : '')
-    setAvisoWhatsapp5(data.aviso_whatsapp_5 ? formatPhone(data.aviso_whatsapp_5) : '')
+    setAviso1(parseStoredWhatsapp(data.aviso_whatsapp_1))
+    setAviso2(parseStoredWhatsapp(data.aviso_whatsapp_2))
+    setAviso3(parseStoredWhatsapp(data.aviso_whatsapp_3))
+    setAviso4(parseStoredWhatsapp(data.aviso_whatsapp_4))
+    setAviso5(parseStoredWhatsapp(data.aviso_whatsapp_5))
     setPhotoFile(null)
     setRemovePhoto(false)
   }, [])
@@ -269,14 +273,13 @@ export default function SettingsPage({ isReadOnly }: SettingsPageProps) {
       return
     }
 
+    const avisoSlots = [aviso1, aviso2, aviso3, aviso4, aviso5]
     if (
-      !isValidWhatsappPhone(avisoWhatsapp1) ||
-      !isValidWhatsappPhone(avisoWhatsapp2) ||
-      !isValidWhatsappPhone(avisoWhatsapp3) ||
-      !isValidWhatsappPhone(avisoWhatsapp4) ||
-      !isValidWhatsappPhone(avisoWhatsapp5)
+      avisoSlots.some((slot) => !isValidWhatsappE164Input(slot.country, slot.national))
     ) {
-      setFormError('Informe telefones de WhatsApp válidos com DDD (10 ou 11 dígitos).')
+      setFormError(
+        'Informe WhatsApp válidos: Brasil (DDD), Espanha (9 dígitos), Argentina ou EUA.',
+      )
       return
     }
 
@@ -321,11 +324,11 @@ export default function SettingsPage({ isReadOnly }: SettingsPageProps) {
         uf,
         latitude: lat,
         longitude: lng,
-        avisoWhatsapp1,
-        avisoWhatsapp2,
-        avisoWhatsapp3,
-        avisoWhatsapp4,
-        avisoWhatsapp5,
+        avisoWhatsapp1: avisoWhatsappToStorage(aviso1.country, aviso1.national),
+        avisoWhatsapp2: avisoWhatsappToStorage(aviso2.country, aviso2.national),
+        avisoWhatsapp3: avisoWhatsappToStorage(aviso3.country, aviso3.national),
+        avisoWhatsapp4: avisoWhatsappToStorage(aviso4.country, aviso4.national),
+        avisoWhatsapp5: avisoWhatsappToStorage(aviso5.country, aviso5.national),
         photoFile,
         existingPhotoPath: profile.foto_storage_path,
         removePhoto,
@@ -503,72 +506,32 @@ export default function SettingsPage({ isReadOnly }: SettingsPageProps) {
         <section className="settings-section">
           <h2>Contato de Avisos</h2>
           <p className="settings-section__hint">
-            Cadastre até 5 números de WhatsApp para receber avisos automáticos: renovação do plano
-            (7 e 2 dias antes), documentos e laudos (30/15/7/1 dia e no vencimento), metrologia
-            (a cada 15 dias), drenagem (semanal), RAQ (a cada 7 dias) e quando uma análise do RAQ
-            ficar fora das especificações. Os avisos saem pela API oficial da Meta (modelos aprovados).
+            Cadastre até 5 números de WhatsApp (Brasil, Espanha, Argentina ou EUA) para receber avisos
+            automáticos: renovação do plano (7 e 2 dias antes), documentos e laudos (30/15/7/1 dia e no
+            vencimento), metrologia (a cada 15 dias), drenagem (semanal), RAQ (a cada 7 dias) e quando
+            uma análise do RAQ ficar fora das especificações. Os avisos saem pela API oficial da Meta
+            (modelos aprovados).
           </p>
           <div className="settings-grid settings-grid--whatsapp">
-            <label className="reg-doc-form__field">
-              <span>WhatsApp 1</span>
-              <input
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
-                value={avisoWhatsapp1}
-                onChange={(event) => setAvisoWhatsapp1(formatPhone(event.target.value))}
+            {(
+              [
+                [aviso1, setAviso1, 'WhatsApp 1'],
+                [aviso2, setAviso2, 'WhatsApp 2'],
+                [aviso3, setAviso3, 'WhatsApp 3'],
+                [aviso4, setAviso4, 'WhatsApp 4'],
+                [aviso5, setAviso5, 'WhatsApp 5'],
+              ] as const
+            ).map(([slot, setSlot, label]) => (
+              <AvisoWhatsappField
+                key={label}
+                label={label}
+                country={slot.country}
+                national={slot.national}
                 disabled={isReadOnly || busy}
-                placeholder="(00) 00000-0000"
+                onCountryChange={(country) => setSlot((current) => ({ ...current, country }))}
+                onNationalChange={(national) => setSlot((current) => ({ ...current, national }))}
               />
-            </label>
-            <label className="reg-doc-form__field">
-              <span>WhatsApp 2</span>
-              <input
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
-                value={avisoWhatsapp2}
-                onChange={(event) => setAvisoWhatsapp2(formatPhone(event.target.value))}
-                disabled={isReadOnly || busy}
-                placeholder="(00) 00000-0000"
-              />
-            </label>
-            <label className="reg-doc-form__field">
-              <span>WhatsApp 3</span>
-              <input
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
-                value={avisoWhatsapp3}
-                onChange={(event) => setAvisoWhatsapp3(formatPhone(event.target.value))}
-                disabled={isReadOnly || busy}
-                placeholder="(00) 00000-0000"
-              />
-            </label>
-            <label className="reg-doc-form__field">
-              <span>WhatsApp 4</span>
-              <input
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
-                value={avisoWhatsapp4}
-                onChange={(event) => setAvisoWhatsapp4(formatPhone(event.target.value))}
-                disabled={isReadOnly || busy}
-                placeholder="(00) 00000-0000"
-              />
-            </label>
-            <label className="reg-doc-form__field">
-              <span>WhatsApp 5</span>
-              <input
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
-                value={avisoWhatsapp5}
-                onChange={(event) => setAvisoWhatsapp5(formatPhone(event.target.value))}
-                disabled={isReadOnly || busy}
-                placeholder="(00) 00000-0000"
-              />
-            </label>
+            ))}
           </div>
         </section>
 
