@@ -6,8 +6,7 @@ export function onlyDigits(value: string) {
 
 /**
  * Normaliza para dígitos E.164 sem +.
- * - BR `55…`, ES `34…`, AR `54…`, EUA `1…` (NANP) mantêm
- * - BR local legado (10/11 sem DDI) recebe prefixo `55`
+ * Mantém DDI LatAm/ES/EUA quando já presente; BR local legado (10/11) ganha `55`.
  */
 export function normalizeWaPhone(phone: string) {
   const digits = onlyDigits(phone)
@@ -16,28 +15,49 @@ export function normalizeWaPhone(phone: string) {
   // Brasil com DDI
   if (digits.startsWith('55') && digits.length >= 12 && digits.length <= 13) return digits
 
-  // Espanha com DDI (34 + 9 dígitos)
-  if (digits.startsWith('34') && digits.length >= 11 && digits.length <= 12) return digits
+  // DDIs LatAm / ES (mais longos primeiro)
+  const knownDials = [
+    '598',
+    '595',
+    '593',
+    '591',
+    '507',
+    '506',
+    '505',
+    '504',
+    '503',
+    '502',
+    '58',
+    '57',
+    '56',
+    '54',
+    '53',
+    '52',
+    '51',
+    '34',
+  ]
+  for (const dial of knownDials) {
+    if (!digits.startsWith(dial)) continue
+    const nationalLen = digits.length - dial.length
+    if (nationalLen >= 7 && nationalLen <= 11) return digits
+  }
 
-  // Argentina com DDI
-  if (digits.startsWith('54') && digits.length >= 12 && digits.length <= 15) return digits
-
-  // EUA / NANP: 1 + área (2–9) + 7 dígitos
+  // EUA / NANP / Rep. Dominicana: 1 + área (2–9) + 7 dígitos
   if (/^1[2-9]\d{9}$/.test(digits)) return digits
 
   // BR local legado: DDD + número
   if (digits.length === 10 || digits.length === 11) return `55${digits}`
 
   // Outros internacionais já com DDI
-  if (digits.length >= 11 && digits.length <= 15) return digits
+  if (digits.length >= 10 && digits.length <= 15) return digits
 
   return digits
 }
 
-/** Aceita BR (12–13) e internacionais comuns (ex.: ES 11). */
+/** Aceita BR e internacionais LatAm/ES/EUA. */
 export function isPlausibleWaPhone(phone: string) {
   const digits = onlyDigits(phone)
-  return digits.length >= 11 && digits.length <= 15
+  return digits.length >= 10 && digits.length <= 15
 }
 
 export function isMetaWhatsAppConfigured() {

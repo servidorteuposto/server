@@ -494,7 +494,7 @@ Deno.serve(async (req) => {
           candidates
             .filter(Boolean)
             .map((value) => normalizeWaPhone(String(value)))
-            .filter((value) => value.length >= 11 && value.length <= 15),
+            .filter((value) => value.length >= 10 && value.length <= 15),
         ),
       ]
 

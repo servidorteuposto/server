@@ -65,7 +65,7 @@
 
 .aviso-wa-field__row {
   display: grid;
-  grid-template-columns: minmax(7.5rem, 8.6rem) auto minmax(0, 1fr);
+  grid-template-columns: minmax(8.8rem, 10.2rem) auto minmax(0, 1fr);
   gap: 0.35rem;
   align-items: center;
 }
@@ -73,8 +73,8 @@
 .aviso-wa-field__country {
   width: 100%;
   min-width: 0;
-  padding: 0.55rem 0.45rem;
-  font-size: 0.82rem !important;
+  padding: 0.55rem 0.4rem;
+  font-size: 0.78rem !important;
 }
 
 .aviso-wa-field__prefix {
