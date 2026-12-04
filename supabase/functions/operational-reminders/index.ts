@@ -261,7 +261,7 @@ async function enqueueReminder(
 /** Só avisa depois do primeiro lançamento daquele tipo no posto. */
 async function untriggeredSkipReason(
   admin: ReturnType<typeof createClient>,
-  row: { category: string; reference_id: string; posto_id: string },
+  row: { category: string; reference_id: string; posto_id: string; milestone?: string | null },
   todayKey: string,
 ) {
   if (row.category === 'raq' && row.reference_id === 'periodic') {
@@ -370,10 +370,14 @@ async function untriggeredSkipReason(
     const expiresKey = String(data.expires_at).slice(0, 10)
     const daysLeft = daysBetweenKeys(todayKey, expiresKey)
     const expected = Number(String(row.milestone ?? '').replace(/^d/i, ''))
-    // Se o vencimento mudou (ex.: renovado para o ano que vem), descarta o aviso antigo.
-    if (!Number.isFinite(expected) || daysLeft !== expected) {
-      return 'document_milestone_mismatch'
+    if (!Number.isFinite(expected)) return 'document_milestone_mismatch'
+    // d0 (vencido): envia enquanto ainda estiver vencido/no dia; só descarta se renovou.
+    if (expected === 0) {
+      if (daysLeft > 0) return 'document_milestone_mismatch'
+      return null
     }
+    // Avisos de prazo (30/15/7/1): só no dia exato; se renovou ou passou, descarta.
+    if (daysLeft !== expected) return 'document_milestone_mismatch'
     return null
   }
 
@@ -388,9 +392,12 @@ async function untriggeredSkipReason(
     const expiresKey = String(data.expires_at).slice(0, 10)
     const daysLeft = daysBetweenKeys(todayKey, expiresKey)
     const expected = Number(String(row.milestone ?? '').replace(/^d/i, ''))
-    if (!Number.isFinite(expected) || daysLeft !== expected) {
-      return 'training_milestone_mismatch'
+    if (!Number.isFinite(expected)) return 'training_milestone_mismatch'
+    if (expected === 0) {
+      if (daysLeft > 0) return 'training_milestone_mismatch'
+      return null
     }
+    if (daysLeft !== expected) return 'training_milestone_mismatch'
     return null
   }
 
@@ -776,7 +783,9 @@ Deno.serve(async (req) => {
     ].filter((doc) => /^\d{4}-\d{2}-\d{2}$/.test(doc.expires_at))
 
     for (const doc of docJobs) {
-      const daysLeft = daysBetweenKeys(todayKey, doc.expires_at)
+      const rawDaysLeft = daysBetweenKeys(todayKey, doc.expires_at)
+      // Já passou do vencimento: ainda tenta o aviso d0 (vencido) se nunca foi enviado.
+      const daysLeft = rawDaysLeft < 0 ? 0 : rawDaysLeft
       if (!(DOC_MILESTONES as readonly number[]).includes(daysLeft)) continue
 
       const milestone = `d${daysLeft}`
@@ -848,7 +857,8 @@ Deno.serve(async (req) => {
       const expiresKey =
         String(row.expires_at).slice(0, 10).match(/^\d{4}-\d{2}-\d{2}/)?.[0] ?? ''
       if (!expiresKey) continue
-      const daysLeft = daysBetweenKeys(todayKey, expiresKey)
+      const rawDaysLeft = daysBetweenKeys(todayKey, expiresKey)
+      const daysLeft = rawDaysLeft < 0 ? 0 : rawDaysLeft
       if (!(DOC_MILESTONES as readonly number[]).includes(daysLeft)) continue
 
       const posto = postoById.get(row.posto_id)

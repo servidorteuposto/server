@@ -13,7 +13,7 @@ Edge Function que envia avisos WhatsApp (templates) para os números `aviso_what
 | Tipo | Template | Frequência |
 | --- | --- | --- |
 | Renovação de plano | `aviso_assinatura_7d` / `aviso_assinatura_2d` | 7 e 2 dias antes |
-| Documentos regulatórios | `aviso_doc_prazo` / `aviso_doc_vencido` | só depois de cadastrar o documento; 30, 15, 7, 1 e 0 dias |
+| Documentos regulatórios | `aviso_doc_prazo` / `aviso_doc_vencido` | só depois de cadastrar o documento; 30, 15, 7, 1 e 0 dias (`aviso_doc_vencido` no dia do vencimento e catch-up se ainda estiver vencido e o d0 nunca foi enviado) |
 | Laudos (Seg. do Trabalho) | `aviso_laudos_de_engenharia_e_saude_ocupacional` | só depois de cadastrar o laudo; 30, 15, 7, 1 e 0 dias antes |
 | Cursos NR-20/NR-35 | `aviso_treinamentos` | só depois de anexar o certificado; 30, 15, 7, 1 e 0 dias antes |
 | Assinatura vencida | `aviso_assinatura_vencida` | quando o admin pausa o acesso ou o plano expira |
