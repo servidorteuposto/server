@@ -492,7 +492,7 @@ export async function sendWhatsAppTemplateDetailed(
   }
 
   const to = normalizeWaPhone(input.to)
-  if (to.length < 12 || to.length > 15) {
+  if (!isPlausibleWaPhone(to)) {
     return { ok: false, error: 'invalid_phone' }
   }
 

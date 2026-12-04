@@ -19,7 +19,7 @@ import {
 } from '../_shared/admin-management.ts'
 import {
   normalizeWaPhone,
-  sendWhatsAppTemplate,
+  sendWhatsAppTemplateDetailed,
 } from '../_shared/meta-whatsapp.ts'
 import { raqTemplate } from '../_shared/whatsapp-templates.ts'
 import {
@@ -515,24 +515,29 @@ Deno.serve(async (req) => {
         endereco: 'Mensagem de teste enviada pelo painel Gerenciamento',
       })
 
-      const results: Array<{ phone: string; sent: boolean }> = []
+      const results: Array<{ phone: string; sent: boolean; error?: string }> = []
       for (const phone of phones) {
-        const sent = await sendWhatsAppTemplate({
+        const delivered = await sendWhatsAppTemplateDetailed({
           to: phone,
           name: tpl.name,
           language: tpl.language,
           bodyParams: tpl.bodyParams,
         })
-        results.push({ phone, sent })
+        results.push({
+          phone,
+          sent: delivered.ok,
+          ...(delivered.ok ? {} : { error: delivered.error || 'send_failed' }),
+        })
       }
 
       const delivered = results.filter((row) => row.sent).length
+      const failed = results.filter((row) => !row.sent)
       return jsonResponse({
         ok: delivered > 0,
         message:
           delivered > 0
             ? `Teste enviado (${tpl.name}) para ${delivered} de ${phones.length} número(s).`
-            : `Falha ao enviar ${tpl.name}. Confira o modelo na WABA e os logs da function.`,
+            : `Falha ao enviar ${tpl.name}: ${failed.map((row) => `${row.phone}=${row.error}`).join('; ') || 'sem detalhe'}`,
         template: tpl.name,
         results,
       })
