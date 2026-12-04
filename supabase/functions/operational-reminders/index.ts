@@ -19,7 +19,7 @@ import {
   raqTemplate,
   type TemplatePayload,
 } from '../_shared/whatsapp-templates.ts'
-import { isSaoPauloBusinessHours } from '../_shared/business-hours.ts'
+import { isSaoPauloBusinessTime } from '../_shared/business-hours.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -28,7 +28,9 @@ const corsHeaders = {
 }
 
 const TIME_ZONE = 'America/Sao_Paulo'
-const DOC_MILESTONES = [30, 15, 7, 1, 0] as const
+const DOC_MILESTONES = [30, 15, 7, 1] as const
+/** Avisos de vencido: na hora (0), +24h (1), +48h (2) — depois para até renovar. */
+const DOC_EXPIRED_STEPS = [0, 1, 2] as const
 const SUBSCRIPTION_MILESTONES = [7, 2] as const
 const METROLOGY_INTERVAL_DAYS = 15
 const SEPARATOR_BOX_INTERVAL_DAYS = 15
@@ -111,7 +113,7 @@ function collectAvisoPhones(posto: PostoRow) {
   for (const candidate of candidates) {
     if (!candidate) continue
     const normalized = normalizeWaPhone(candidate)
-    if (normalized.length >= 12 && normalized.length <= 15) unique.add(normalized)
+    if (normalized.length >= 11 && normalized.length <= 15) unique.add(normalized)
   }
   return [...unique]
 }
@@ -166,6 +168,38 @@ function daysBetweenKeys(fromKey: string, toKey: string) {
   const a = Date.UTC(y1, m1 - 1, d1)
   const b = Date.UTC(y2, m2 - 1, d2)
   return Math.round((b - a) / 86_400_000)
+}
+
+/** Marcos: `d7` (prazo), `expired:YYYY-MM-DD:0|1|2` (vencido +24h/+48h), `d0` legado. */
+function parseDocumentMilestone(milestone: string | null | undefined): {
+  kind: 'expired' | 'days'
+  days?: number
+  expiresKey?: string
+  step?: number
+} | null {
+  const value = String(milestone ?? '').trim()
+  if (!value) return null
+  const expiredMatch = value.match(/^expired:(\d{4}-\d{2}-\d{2}):([012])$/)
+  if (expiredMatch) {
+    return {
+      kind: 'expired',
+      expiresKey: expiredMatch[1],
+      step: Number(expiredMatch[2]),
+    }
+  }
+  // Legado: um único aviso de vencido
+  if (value === 'd0' || /^expired:\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return { kind: 'expired', step: 0 }
+  }
+  const match = value.match(/^d(\d+)$/i)
+  if (!match) return null
+  const days = Number(match[1])
+  if (!Number.isFinite(days)) return null
+  return { kind: 'days', days }
+}
+
+function expiredDocMilestone(expiresKey: string, step: number) {
+  return `expired:${expiresKey}:${step}`
 }
 
 function sleep(ms: number) {
@@ -369,15 +403,20 @@ async function untriggeredSkipReason(
     if (!data.expires_at) return 'document_no_expiry'
     const expiresKey = String(data.expires_at).slice(0, 10)
     const daysLeft = daysBetweenKeys(todayKey, expiresKey)
-    const expected = Number(String(row.milestone ?? '').replace(/^d/i, ''))
-    if (!Number.isFinite(expected)) return 'document_milestone_mismatch'
-    // d0 (vencido): envia enquanto ainda estiver vencido/no dia; só descarta se renovou.
-    if (expected === 0) {
+    const parsed = parseDocumentMilestone(row.milestone)
+    if (!parsed) return 'document_milestone_mismatch'
+    // Vencido: só se ainda estiver vencido com a mesma data; passo 1/2 só após 24h/48h.
+    if (parsed.kind === 'expired') {
       if (daysLeft > 0) return 'document_milestone_mismatch'
+      if (parsed.expiresKey && parsed.expiresKey !== expiresKey) {
+        return 'document_milestone_mismatch'
+      }
+      const step = parsed.step ?? 0
+      if (daysLeft > -step) return 'document_expired_too_early'
       return null
     }
     // Avisos de prazo (30/15/7/1): só no dia exato; se renovou ou passou, descarta.
-    if (daysLeft !== expected) return 'document_milestone_mismatch'
+    if (daysLeft !== parsed.days) return 'document_milestone_mismatch'
     return null
   }
 
@@ -391,13 +430,18 @@ async function untriggeredSkipReason(
     if (!data.expires_at) return 'training_no_expiry'
     const expiresKey = String(data.expires_at).slice(0, 10)
     const daysLeft = daysBetweenKeys(todayKey, expiresKey)
-    const expected = Number(String(row.milestone ?? '').replace(/^d/i, ''))
-    if (!Number.isFinite(expected)) return 'training_milestone_mismatch'
-    if (expected === 0) {
+    const parsed = parseDocumentMilestone(row.milestone)
+    if (!parsed) return 'training_milestone_mismatch'
+    if (parsed.kind === 'expired') {
       if (daysLeft > 0) return 'training_milestone_mismatch'
+      if (parsed.expiresKey && parsed.expiresKey !== expiresKey) {
+        return 'training_milestone_mismatch'
+      }
+      const step = parsed.step ?? 0
+      if (daysLeft > -step) return 'training_expired_too_early'
       return null
     }
-    if (daysLeft !== expected) return 'training_milestone_mismatch'
+    if (daysLeft !== parsed.days) return 'training_milestone_mismatch'
     return null
   }
 
@@ -667,13 +711,13 @@ Deno.serve(async (req) => {
       return jsonResponse({ ok: false, message: 'Invalid today date' }, 500)
     }
 
-    if (!isSaoPauloBusinessHours()) {
+    if (!isSaoPauloBusinessTime()) {
       const incidentFlush = await flushReminderQueue(admin, todayKey, INCIDENT_QUEUE_CATEGORIES)
       return jsonResponse({
         ok: true,
-        skipped: 'outside_business_hours',
+        skipped: 'outside_business_time',
         timezone: TIME_ZONE,
-        window: '08:00-18:00',
+        window: 'seg-sex 08:00-18:00',
         today: todayKey,
         sent: incidentFlush.jobsSent,
         deferred: incidentFlush.deferred,
@@ -784,14 +828,54 @@ Deno.serve(async (req) => {
 
     for (const doc of docJobs) {
       const rawDaysLeft = daysBetweenKeys(todayKey, doc.expires_at)
-      // Já passou do vencimento: ainda tenta o aviso d0 (vencido) se nunca foi enviado.
-      const daysLeft = rawDaysLeft < 0 ? 0 : rawDaysLeft
-      if (!(DOC_MILESTONES as readonly number[]).includes(daysLeft)) continue
-
-      const milestone = `d${daysLeft}`
       const posto = postoById.get(doc.posto_id)
       if (!posto) continue
       const phones = collectAvisoPhones(posto)
+
+      if (rawDaysLeft <= 0) {
+        // Venceu → aviso; +24h → 2º; +48h → 3º; depois para até renovar o arquivo/data.
+        for (const step of DOC_EXPIRED_STEPS) {
+          if (rawDaysLeft > -step) continue
+          const milestone = expiredDocMilestone(doc.expires_at, step)
+          const tpl =
+            doc.category === 'work_safety_doc'
+              ? laudosEngenhariaTemplate({
+                  nome: posto.nome,
+                  cnpj: posto.cnpj,
+                  endereco: formatPostoAddress(posto),
+                  docTitle: doc.title,
+                  expiresKey: doc.expires_at,
+                })
+              : docTemplate({
+                  nome: posto.nome,
+                  cnpj: posto.cnpj,
+                  endereco: formatPostoAddress(posto),
+                  docTitle: doc.title,
+                  daysLeft: 0,
+                  expiresKey: doc.expires_at,
+                })
+          const ok = await enqueueReminder(
+            admin,
+            jobFromTemplate(
+              {
+                posto_id: doc.posto_id,
+                category: doc.category,
+                reference_id: doc.id,
+                milestone,
+                phones,
+                due_on: todayKey,
+              },
+              tpl,
+            ),
+          )
+          if (ok) enqueued += 1
+        }
+        continue
+      }
+
+      if (!(DOC_MILESTONES as readonly number[]).includes(rawDaysLeft)) continue
+
+      const milestone = `d${rawDaysLeft}`
       const tpl =
         doc.category === 'work_safety_doc'
           ? laudosEngenhariaTemplate({
@@ -806,7 +890,7 @@ Deno.serve(async (req) => {
               cnpj: posto.cnpj,
               endereco: formatPostoAddress(posto),
               docTitle: doc.title,
-              daysLeft,
+              daysLeft: rawDaysLeft,
               expiresKey: doc.expires_at,
             })
       const ok = await enqueueReminder(
@@ -858,15 +942,11 @@ Deno.serve(async (req) => {
         String(row.expires_at).slice(0, 10).match(/^\d{4}-\d{2}-\d{2}/)?.[0] ?? ''
       if (!expiresKey) continue
       const rawDaysLeft = daysBetweenKeys(todayKey, expiresKey)
-      const daysLeft = rawDaysLeft < 0 ? 0 : rawDaysLeft
-      if (!(DOC_MILESTONES as readonly number[]).includes(daysLeft)) continue
-
       const posto = postoById.get(row.posto_id)
       if (!posto) continue
 
       const funcionario = employeeNameById.get(row.employee_id) || 'Funcionário'
       const curso = TRAINING_LABELS[String(row.training_type)] ?? String(row.training_type)
-      const milestone = `d${daysLeft}`
       const phones = collectAvisoPhones(posto)
       const tpl = cursosFuncionariosTemplate({
         nome: posto.nome,
@@ -876,6 +956,31 @@ Deno.serve(async (req) => {
         funcionario,
         expiresKey,
       })
+
+      if (rawDaysLeft <= 0) {
+        for (const step of DOC_EXPIRED_STEPS) {
+          if (rawDaysLeft > -step) continue
+          const ok = await enqueueReminder(
+            admin,
+            jobFromTemplate(
+              {
+                posto_id: row.posto_id,
+                category: 'work_safety_training',
+                reference_id: row.id,
+                milestone: expiredDocMilestone(expiresKey, step),
+                phones,
+                due_on: todayKey,
+              },
+              tpl,
+            ),
+          )
+          if (ok) enqueued += 1
+        }
+        continue
+      }
+
+      if (!(DOC_MILESTONES as readonly number[]).includes(rawDaysLeft)) continue
+
       const ok = await enqueueReminder(
         admin,
         jobFromTemplate(
@@ -883,7 +988,7 @@ Deno.serve(async (req) => {
             posto_id: row.posto_id,
             category: 'work_safety_training',
             reference_id: row.id,
-            milestone,
+            milestone: `d${rawDaysLeft}`,
             phones,
             due_on: todayKey,
           },

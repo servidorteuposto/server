@@ -4,13 +4,38 @@ export function onlyDigits(value: string) {
   return value.replace(/\D/g, '')
 }
 
-/** Normaliza para E.164 sem +: 55 + DDD + número. */
+/**
+ * Normaliza para dígitos E.164 sem +.
+ * - BR com DDI `55…` mantém
+ * - ES com DDI `34…` mantém (ex.: 34617054564)
+ * - BR local (10/11 dígitos sem DDI) recebe prefixo `55`
+ * - Outros internacionais já com DDI (11–15) mantêm
+ */
 export function normalizeWaPhone(phone: string) {
-  let digits = onlyDigits(phone)
+  const digits = onlyDigits(phone)
   if (!digits) return ''
-  if (digits.startsWith('55') && digits.length >= 12) return digits
-  if (digits.length === 10 || digits.length === 11) return `55${digits}`
+
+  // Brasil com DDI
+  if (digits.startsWith('55') && digits.length >= 12 && digits.length <= 13) return digits
+
+  // Espanha com DDI (34 + 9 dígitos do móvel = 11)
+  if (digits.startsWith('34') && digits.length >= 11 && digits.length <= 12) return digits
+
+  // BR local: DDD + número (não confundir com ES `34…`)
+  if (!digits.startsWith('34') && (digits.length === 10 || digits.length === 11)) {
+    return `55${digits}`
+  }
+
+  // Outros internacionais já com DDI
+  if (digits.length >= 11 && digits.length <= 15) return digits
+
   return digits
+}
+
+/** Aceita BR (12–13) e internacionais comuns (ex.: ES 11). */
+export function isPlausibleWaPhone(phone: string) {
+  const digits = onlyDigits(phone)
+  return digits.length >= 11 && digits.length <= 15
 }
 
 export function isMetaWhatsAppConfigured() {

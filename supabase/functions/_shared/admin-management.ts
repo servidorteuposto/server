@@ -162,7 +162,7 @@ export function collectAdminAlertPhones(settings: {
   for (const raw of [settings.alert_whatsapp_1, settings.alert_whatsapp_2]) {
     if (!raw) continue
     const phone = normalizeWaPhone(raw)
-    if (phone.length >= 12 && phone.length <= 15) unique.add(phone)
+    if (phone.length >= 11 && phone.length <= 15) unique.add(phone)
   }
   return [...unique]
 }

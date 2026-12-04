@@ -36,7 +36,7 @@ function collectPhones(phone: unknown, payload: Record<string, unknown> | null |
   for (const candidate of candidates) {
     if (typeof candidate !== 'string' && typeof candidate !== 'number') continue
     const normalized = normalizeWaPhone(String(candidate))
-    if (normalized.length >= 12 && normalized.length <= 15) {
+    if (normalized.length >= 11 && normalized.length <= 15) {
       unique.add(normalized)
     }
   }

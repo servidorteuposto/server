@@ -13,7 +13,6 @@ const corsHeaders = {
 
 const TIME_ZONE = 'America/Sao_Paulo'
 const CATEGORY = 'regulatory_doc'
-const MILESTONE = 'd0'
 const SEND_DELAY_MS = 800
 
 type PostoRow = {
@@ -99,7 +98,7 @@ function collectAvisoPhones(posto: PostoRow) {
   for (const candidate of candidates) {
     if (!candidate) continue
     const normalized = normalizeWaPhone(candidate)
-    if (normalized.length >= 12 && normalized.length <= 15) unique.add(normalized)
+    if (normalized.length >= 11 && normalized.length <= 15) unique.add(normalized)
   }
   return [...unique]
 }
@@ -187,9 +186,11 @@ Deno.serve(async (req) => {
     }
     const todayKey = saoPauloTodayKey()
     const daysLeft = daysBetweenKeys(todayKey, expiresKey)
+    // Primeiro aviso da sequência (venceu); +24h/+48h ficam com o cron operacional.
+    const milestone = `expired:${expiresKey}:0`
 
-    // Só envia se realmente já venceu (calendário America/Sao_Paulo).
-    if (daysLeft >= 0) {
+    // No dia do vencimento (0) ou depois (< 0).
+    if (daysLeft > 0) {
       return jsonResponse({ ok: true, skipped: 'not_expired', days_left: daysLeft, expires_on: expiresKey })
     }
 
@@ -199,7 +200,7 @@ Deno.serve(async (req) => {
       .eq('posto_id', posto.id)
       .eq('category', CATEGORY)
       .eq('reference_id', documentId)
-      .eq('milestone', MILESTONE)
+      .eq('milestone', milestone)
       .maybeSingle()
 
     if (already?.id) {
@@ -216,7 +217,7 @@ Deno.serve(async (req) => {
       cnpj: posto.cnpj,
       endereco: formatPostoAddress(posto),
       docTitle: document.title,
-      daysLeft,
+      daysLeft: 0,
       expiresKey,
     })
 
@@ -226,7 +227,7 @@ Deno.serve(async (req) => {
           posto_id: posto.id,
           category: CATEGORY,
           reference_id: documentId,
-          milestone: MILESTONE,
+          milestone,
           message: tpl.summary,
           template_name: tpl.name,
           template_params: tpl.bodyParams,
@@ -269,7 +270,7 @@ Deno.serve(async (req) => {
         posto_id: posto.id,
         category: CATEGORY,
         reference_id: documentId,
-        milestone: MILESTONE,
+        milestone,
         sent_on: todayKey,
       })
       if (markError && !String(markError.message ?? '').includes('duplicate')) {
@@ -281,7 +282,7 @@ Deno.serve(async (req) => {
         .eq('posto_id', posto.id)
         .eq('category', CATEGORY)
         .eq('reference_id', documentId)
-        .eq('milestone', MILESTONE)
+        .eq('milestone', milestone)
 
       return jsonResponse({
         ok: true,

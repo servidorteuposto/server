@@ -73,7 +73,7 @@ export function getDocumentExpiryStatus(expiresAt: string | null): DocumentExpir
 
   const daysLeft = daysBetweenKeys(saoPauloTodayKey(), expiryKey)
 
-  if (daysLeft < 0) return 'expired'
+  if (daysLeft <= 0) return 'expired'
   if (daysLeft <= 30) return 'expiring_soon'
   return 'valid'
 }

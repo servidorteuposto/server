@@ -13,7 +13,7 @@ Edge Function que envia avisos WhatsApp (templates) para os números `aviso_what
 | Tipo | Template | Frequência |
 | --- | --- | --- |
 | Renovação de plano | `aviso_assinatura_7d` / `aviso_assinatura_2d` | 7 e 2 dias antes |
-| Documentos regulatórios | `aviso_doc_prazo` / `aviso_doc_vencido` | só depois de cadastrar o documento; 30, 15, 7, 1 e 0 dias (`aviso_doc_vencido` no dia do vencimento e catch-up se ainda estiver vencido e o d0 nunca foi enviado) |
+| Documentos regulatórios | `aviso_doc_prazo` / `aviso_doc_vencido` | prazo: 30, 15, 7 e 1 dias; vencido: 1º no dia, 2º após 24h, 3º após 48h (`expired:DATA:0|1|2`) e para; só volta a avisar se renovar e vencer de novo (dias úteis 08:00–18:00 Brasília) |
 | Laudos (Seg. do Trabalho) | `aviso_laudos_de_engenharia_e_saude_ocupacional` | só depois de cadastrar o laudo; 30, 15, 7, 1 e 0 dias antes |
 | Cursos NR-20/NR-35 | `aviso_treinamentos` | só depois de anexar o certificado; 30, 15, 7, 1 e 0 dias antes |
 | Assinatura vencida | `aviso_assinatura_vencida` | quando o admin pausa o acesso ou o plano expira |
@@ -41,7 +41,7 @@ Só postos com `subscription_status = active` e pelo menos um WhatsApp cadastrad
 
 ## Horário
 
-Envios periódicos só das **08:00 às 18:00** em `America/Sao_Paulo`, qualquer dia da semana. Avisos imediatos (RAQ/metrologia fora) saem na hora do lançamento; se falharem, a fila também é processada fora do horário comercial.
+Envios periódicos só em **dias úteis, 08:00–18:00** em `America/Sao_Paulo`. Avisos imediatos (RAQ/metrologia fora) saem na hora do lançamento; se falharem, a fila de incidentes também é processada fora do horário comercial.
 
 ## Cron
 

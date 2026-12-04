@@ -719,7 +719,7 @@ export default function AdminManagementPage() {
                   <input
                     value={whatsapp1}
                     onChange={(e) => setWhatsapp1(e.target.value)}
-                    placeholder="11999999999"
+                    placeholder="34617054564 ou 5511999999999"
                     inputMode="tel"
                   />
                 </label>
@@ -728,7 +728,7 @@ export default function AdminManagementPage() {
                   <input
                     value={whatsapp2}
                     onChange={(e) => setWhatsapp2(e.target.value)}
-                    placeholder="11988888888"
+                    placeholder="5511988888888"
                     inputMode="tel"
                   />
                 </label>

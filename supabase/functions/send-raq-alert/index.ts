@@ -78,7 +78,7 @@ function collectAvisoPhones(posto: PostoRow) {
   for (const candidate of candidates) {
     if (!candidate) continue
     const normalized = normalizeWaPhone(candidate)
-    if (normalized.length >= 12 && normalized.length <= 15) unique.add(normalized)
+    if (normalized.length >= 11 && normalized.length <= 15) unique.add(normalized)
   }
   return [...unique]
 }
