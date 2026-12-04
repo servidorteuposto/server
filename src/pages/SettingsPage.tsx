@@ -97,11 +97,15 @@ export default function SettingsPage({ isReadOnly }: SettingsPageProps) {
     setUf(data.uf ?? '')
     setLatitude(data.latitude != null ? String(data.latitude) : '')
     setLongitude(data.longitude != null ? String(data.longitude) : '')
-    setAviso1(parseStoredWhatsapp(data.aviso_whatsapp_1))
-    setAviso2(parseStoredWhatsapp(data.aviso_whatsapp_2))
-    setAviso3(parseStoredWhatsapp(data.aviso_whatsapp_3))
-    setAviso4(parseStoredWhatsapp(data.aviso_whatsapp_4))
-    setAviso5(parseStoredWhatsapp(data.aviso_whatsapp_5))
+    const toSlot = (raw: string | null | undefined): AvisoSlot => {
+      const parsed = parseStoredWhatsapp(raw)
+      return { country: parsed.country, national: parsed.nationalFormatted }
+    }
+    setAviso1(toSlot(data.aviso_whatsapp_1))
+    setAviso2(toSlot(data.aviso_whatsapp_2))
+    setAviso3(toSlot(data.aviso_whatsapp_3))
+    setAviso4(toSlot(data.aviso_whatsapp_4))
+    setAviso5(toSlot(data.aviso_whatsapp_5))
     setPhotoFile(null)
     setRemovePhoto(false)
   }, [])
