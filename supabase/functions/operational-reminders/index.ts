@@ -38,9 +38,9 @@ const WASTE_CENTER_INTERVAL_DAYS = 30
 const COMPRESSOR_INTERVAL_DAYS = 7
 const DRAINAGE_INTERVAL_DAYS = 7
 const RAQ_INTERVAL_DAYS = 7
-/** ~6 msgs/min — lote curto para caber no wall-clock da Edge Function */
-const SEND_DELAY_MS = 3_000
-const MAX_SENDS_PER_RUN = Number(Deno.env.get('OPERATIONAL_MAX_SENDS') ?? '12')
+/** ~20 msgs/min — lote maior para não entupir a fila de vencidos. */
+const SEND_DELAY_MS = 2_000
+const MAX_SENDS_PER_RUN = Number(Deno.env.get('OPERATIONAL_MAX_SENDS') ?? '30')
 
 type PostoRow = {
   id: string
@@ -506,9 +506,10 @@ async function flushReminderQueue(
     .select(
       'id, posto_id, category, reference_id, milestone, message, template_name, template_params, phones, due_on, attempts',
     )
-    .order('due_on', { ascending: true })
-    .order('created_at', { ascending: true })
-    .limit(Math.max(MAX_SENDS_PER_RUN * 2, 40))
+    // Mais recentes primeiro — evita que backlog antigo bloqueie avisos do dia.
+    .order('due_on', { ascending: false })
+    .order('created_at', { ascending: false })
+    .limit(Math.max(MAX_SENDS_PER_RUN * 3, 60))
 
   if (onlyCategories?.length) {
     pendingQuery = pendingQuery.in('category', [...onlyCategories])
@@ -833,9 +834,13 @@ Deno.serve(async (req) => {
       const phones = collectAvisoPhones(posto)
 
       if (rawDaysLeft <= 0) {
-        // Venceu → aviso; +24h → 2º; +48h → 3º; depois para até renovar o arquivo/data.
-        for (const step of DOC_EXPIRED_STEPS) {
-          if (rawDaysLeft > -step) continue
+        // Venceu → 1º; +24h → 2º; +48h → 3º. Vencidos antigos (>2 dias): só 1 catch-up (passo 0).
+        const overdueDays = -rawDaysLeft
+        const stepsToEnqueue =
+          overdueDays > 2
+            ? ([0] as const)
+            : DOC_EXPIRED_STEPS.filter((step) => rawDaysLeft <= -step)
+        for (const step of stepsToEnqueue) {
           const milestone = expiredDocMilestone(doc.expires_at, step)
           const tpl =
             doc.category === 'work_safety_doc'
@@ -958,8 +963,12 @@ Deno.serve(async (req) => {
       })
 
       if (rawDaysLeft <= 0) {
-        for (const step of DOC_EXPIRED_STEPS) {
-          if (rawDaysLeft > -step) continue
+        const overdueDays = -rawDaysLeft
+        const stepsToEnqueue =
+          overdueDays > 2
+            ? ([0] as const)
+            : DOC_EXPIRED_STEPS.filter((step) => rawDaysLeft <= -step)
+        for (const step of stepsToEnqueue) {
           const ok = await enqueueReminder(
             admin,
             jobFromTemplate(
