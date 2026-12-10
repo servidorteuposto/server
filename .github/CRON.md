@@ -5,7 +5,7 @@ Não dependem de login nem do botão “Verificar alertas”.
 
 | Workflow | Frequência | Function |
 | --- | --- | --- |
-| `operational-reminders.yml` | a cada 1 h | lembretes dos postos (Meta templates) |
+| `operational-reminders.yml` | a cada 15 min (seg–sex) | lembretes dos postos (Meta templates); vencidos saem mesmo se o cron atrasar fora do comercial |
 | `admin-management-alerts.yml` | a cada 1 h | cotas / domínio / Resend do admin |
 
 ## Secrets no GitHub (obrigatório)

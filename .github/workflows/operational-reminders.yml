@@ -1,12 +1,14 @@
 # Avisos WhatsApp dos postos (documentos, plano, RAQ, etc.)
-# Roda sozinho a cada hora — não depende de login do admin.
+# Roda sozinho — não depende de login do admin.
+# Importante: GitHub atrasa crons; por isso o intervalo é curto e a function
+# enfileira/envia vencidos mesmo fora do horário comercial.
 
 name: Operational reminders
 
 on:
   schedule:
-    # 08:05–17:05 horário de Brasília (UTC−3, sem horário de verão).
-    - cron: '5 11-20 * * *'
+    # A cada 15 min, seg–sex, ~07:00–18:45 Brasília (UTC−3).
+    - cron: '*/15 10-21 * * 1-5'
   workflow_dispatch:
 
 jobs:

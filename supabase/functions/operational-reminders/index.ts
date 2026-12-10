@@ -469,12 +469,40 @@ const INCIDENT_QUEUE_CATEGORIES = [
   'raq_out_of_spec',
 ] as const
 
+type FlushOptions = {
+  onlyCategories?: readonly string[]
+  /** Só incidentes + documentos/cursos já vencidos (`expired:` / aviso_doc_vencido). */
+  urgentOnly?: boolean
+}
+
+function isExpiredDocQueueRow(row: {
+  category?: string | null
+  milestone?: string | null
+  template_name?: string | null
+}) {
+  const milestone = String(row.milestone ?? '')
+  const template = String(row.template_name ?? '')
+  if (template === 'aviso_doc_vencido') return true
+  if (milestone.startsWith('expired:')) return true
+  if (milestone === 'd0') return true
+  const category = String(row.category ?? '')
+  return (
+    (category === 'regulatory_doc' ||
+      category === 'work_safety_doc' ||
+      category === 'work_safety_training') &&
+    Boolean(parseDocumentMilestone(milestone)?.kind === 'expired')
+  )
+}
+
 /** Envia pendências da fila via Meta templates; só marca enviado após sucesso. */
 async function flushReminderQueue(
   admin: ReturnType<typeof createClient>,
   todayKey: string,
-  onlyCategories?: readonly string[],
+  options?: FlushOptions | readonly string[],
 ) {
+  const opts: FlushOptions = Array.isArray(options)
+    ? { onlyCategories: options }
+    : (options ?? {})
   const details: Array<Record<string, unknown>> = []
   let apiCalls = 0
   let jobsSent = 0
@@ -511,15 +539,21 @@ async function flushReminderQueue(
     .order('created_at', { ascending: false })
     .limit(Math.max(MAX_SENDS_PER_RUN * 3, 60))
 
-  if (onlyCategories?.length) {
-    pendingQuery = pendingQuery.in('category', [...onlyCategories])
+  if (opts.onlyCategories?.length) {
+    pendingQuery = pendingQuery.in('category', [...opts.onlyCategories])
   }
 
   const { data: pending, error: pendingError } = await pendingQuery
 
   if (pendingError) throw pendingError
 
-  const rows = pending ?? []
+  const rows = (pending ?? []).filter((row) => {
+    if (!opts.urgentOnly) return true
+    if ((INCIDENT_QUEUE_CATEGORIES as readonly string[]).includes(String(row.category))) {
+      return true
+    }
+    return isExpiredDocQueueRow(row)
+  })
 
   for (const row of rows) {
     if (apiCalls >= MAX_SENDS_PER_RUN) {
@@ -693,12 +727,20 @@ Deno.serve(async (req) => {
     const provided =
       req.headers.get('x-operational-cron-secret') ??
       req.headers.get('x-drainage-cron-secret')
-    if (!cronSecret || provided !== cronSecret) {
+    const authHeader = req.headers.get('Authorization') ?? ''
+    const bearer = authHeader.startsWith('Bearer ')
+      ? authHeader.slice('Bearer '.length).trim()
+      : ''
+    const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+    const authorizedByCron = Boolean(cronSecret && provided === cronSecret)
+    const authorizedByServiceRole = Boolean(
+      serviceRoleKey && bearer && bearer === serviceRoleKey,
+    )
+    if (!authorizedByCron && !authorizedByServiceRole) {
       return jsonResponse({ ok: false, message: 'Unauthorized' }, 401)
     }
 
     const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? ''
-    const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     if (!supabaseUrl || !serviceRoleKey) {
       return jsonResponse({ ok: false, message: 'Missing Supabase credentials' }, 500)
     }
@@ -712,19 +754,32 @@ Deno.serve(async (req) => {
       return jsonResponse({ ok: false, message: 'Invalid today date' }, 500)
     }
 
-    if (!isSaoPauloBusinessTime()) {
-      const incidentFlush = await flushReminderQueue(admin, todayKey, INCIDENT_QUEUE_CATEGORIES)
+    // Sempre enfileira. Fora do comercial ainda envia vencidos/incidentes —
+    // o cron do GitHub atrasa com frequência e caía só depois das 18h SP.
+    const inBusinessTime = isSaoPauloBusinessTime()
+    let body: Record<string, unknown> = {}
+    try {
+      body = (await req.json()) as Record<string, unknown>
+    } catch {
+      body = {}
+    }
+    const flushOnly = body?.flush_only === true
+
+    // 1) Descarrega vencidos/incidentes já na fila ANTES de enfileirar o resto
+    //    (evita timeout da Edge Function sem enviar o aviso_doc_vencido).
+    const preFlush = await flushReminderQueue(admin, todayKey, { urgentOnly: true })
+    if (flushOnly) {
       return jsonResponse({
         ok: true,
-        skipped: 'outside_business_time',
-        timezone: TIME_ZONE,
-        window: 'seg-sex 08:00-18:00',
         today: todayKey,
-        sent: incidentFlush.jobsSent,
-        deferred: incidentFlush.deferred,
-        pending_left: incidentFlush.pending_left,
-        meta_configured: incidentFlush.meta_configured,
-        details: incidentFlush.details,
+        business_time: inBusinessTime,
+        flush_only: true,
+        sent: preFlush.jobsSent,
+        api_calls: preFlush.apiCalls,
+        deferred: preFlush.deferred,
+        pending_left: preFlush.pending_left,
+        meta_configured: preFlush.meta_configured,
+        details: preFlush.details,
       })
     }
 
@@ -742,17 +797,21 @@ Deno.serve(async (req) => {
     let enqueued = 0
 
     if (!postoIds.length) {
-      const flushEmpty = await flushReminderQueue(admin, todayKey)
+      const flushEmpty = inBusinessTime
+        ? await flushReminderQueue(admin, todayKey)
+        : preFlush
       return jsonResponse({
         ok: true,
         today: todayKey,
+        business_time: inBusinessTime,
         sent: flushEmpty.jobsSent,
+        pre_sent: preFlush.jobsSent,
         checked_postos: 0,
         enqueued: 0,
         deferred: flushEmpty.deferred,
         pending_left: flushEmpty.pending_left,
         meta_configured: flushEmpty.meta_configured,
-        details: flushEmpty.details,
+        details: [...preFlush.details, ...flushEmpty.details],
       })
     }
 
@@ -834,12 +893,15 @@ Deno.serve(async (req) => {
       const phones = collectAvisoPhones(posto)
 
       if (rawDaysLeft <= 0) {
-        // Venceu → 1º; +24h → 2º; +48h → 3º. Vencidos antigos (>2 dias): só 1 catch-up (passo 0).
+        // No dia: passo 0; +1 dia: passo 1; +2: passo 2. Sem flood de catch-up.
+        // Vencidos antigos (>2 dias) sem nenhum aviso da data: só 1 catch-up (passo 0).
         const overdueDays = -rawDaysLeft
-        const stepsToEnqueue =
+        const stepsToEnqueue: number[] =
           overdueDays > 2
-            ? ([0] as const)
-            : DOC_EXPIRED_STEPS.filter((step) => rawDaysLeft <= -step)
+            ? [0]
+            : DOC_EXPIRED_STEPS.includes(overdueDays as 0 | 1 | 2)
+              ? [overdueDays]
+              : []
         for (const step of stepsToEnqueue) {
           const milestone = expiredDocMilestone(doc.expires_at, step)
           const tpl =
@@ -964,10 +1026,12 @@ Deno.serve(async (req) => {
 
       if (rawDaysLeft <= 0) {
         const overdueDays = -rawDaysLeft
-        const stepsToEnqueue =
+        const stepsToEnqueue: number[] =
           overdueDays > 2
-            ? ([0] as const)
-            : DOC_EXPIRED_STEPS.filter((step) => rawDaysLeft <= -step)
+            ? [0]
+            : DOC_EXPIRED_STEPS.includes(overdueDays as 0 | 1 | 2)
+              ? [overdueDays]
+              : []
         for (const step of stepsToEnqueue) {
           const ok = await enqueueReminder(
             admin,
@@ -1401,22 +1465,28 @@ Deno.serve(async (req) => {
         .in('posto_id', resetRaqPostoIds)
     }
 
-    const flush = await flushReminderQueue(admin, todayKey)
+    const flush = await flushReminderQueue(
+      admin,
+      todayKey,
+      inBusinessTime ? undefined : { urgentOnly: true },
+    )
 
     return jsonResponse({
       ok: true,
       today: todayKey,
+      business_time: inBusinessTime,
       checked_postos: activePostos.length,
       enqueued,
       queued: enqueued,
-      sent: flush.jobsSent,
-      api_calls: flush.apiCalls,
+      pre_sent: preFlush.jobsSent,
+      sent: preFlush.jobsSent + flush.jobsSent,
+      api_calls: preFlush.apiCalls + flush.apiCalls,
       deferred: flush.deferred,
       pending_left: flush.pending_left,
       meta_configured: flush.meta_configured,
       send_delay_ms: SEND_DELAY_MS,
       max_sends_per_run: MAX_SENDS_PER_RUN,
-      details: flush.details,
+      details: [...preFlush.details, ...flush.details],
     })
   } catch (error) {
     console.error('operational-reminders error', error)
