@@ -381,14 +381,33 @@ async function untriggeredSkipReason(
   }
 
   if (row.category === 'drainage') {
-    const { data } = await admin
+    const { data: lastDrain } = await admin
       .from('diesel_drainage_reports')
-      .select('id')
+      .select('id, drained_at')
       .eq('tank_id', row.reference_id)
+      .order('drained_at', { ascending: false })
       .limit(1)
       .maybeSingle()
-    if (!data?.id) return 'drainage_never_submitted'
-    return null
+    if (!lastDrain?.id || !lastDrain.drained_at) return 'drainage_never_submitted'
+    const lastKey = toSaoPauloDateKey(lastDrain.drained_at)
+    if (!lastKey) return 'drainage_never_submitted'
+    const dueKey = addDaysToDateKey(lastKey, DRAINAGE_INTERVAL_DAYS)
+    const milestone = String(row.milestone ?? '')
+    const preMatch = milestone.match(/^d1:(.+)$/)
+    const dueMatch = milestone.match(/^due:(.+)$/)
+    if (preMatch) {
+      const expectedDue = preMatch[1]
+      if (expectedDue !== dueKey) return 'drainage_milestone_mismatch'
+      if (daysBetweenKeys(todayKey, dueKey) !== 1) return 'drainage_milestone_mismatch'
+      return null
+    }
+    if (dueMatch) {
+      const expectedDue = dueMatch[1]
+      if (expectedDue !== dueKey) return 'drainage_milestone_mismatch'
+      if (dueKey > todayKey) return 'drainage_not_due_yet'
+      return null
+    }
+    return 'drainage_milestone_mismatch'
   }
 
   if (row.category === 'regulatory_doc' || row.category === 'work_safety_doc') {
@@ -471,27 +490,39 @@ const INCIDENT_QUEUE_CATEGORIES = [
 
 type FlushOptions = {
   onlyCategories?: readonly string[]
-  /** Só incidentes + documentos/cursos já vencidos (`expired:` / aviso_doc_vencido). */
+  /** Incidentes, docs vencidos e drenagem vencida — prioridade fora do comercial / pré-flush. */
   urgentOnly?: boolean
 }
 
-function isExpiredDocQueueRow(row: {
+function isUrgentQueueRow(row: {
   category?: string | null
   milestone?: string | null
   template_name?: string | null
 }) {
+  const category = String(row.category ?? '')
   const milestone = String(row.milestone ?? '')
   const template = String(row.template_name ?? '')
+
+  if ((INCIDENT_QUEUE_CATEGORIES as readonly string[]).includes(category)) return true
+
   if (template === 'aviso_doc_vencido') return true
   if (milestone.startsWith('expired:')) return true
   if (milestone === 'd0') return true
-  const category = String(row.category ?? '')
-  return (
+  if (
     (category === 'regulatory_doc' ||
       category === 'work_safety_doc' ||
       category === 'work_safety_training') &&
-    Boolean(parseDocumentMilestone(milestone)?.kind === 'expired')
-  )
+    parseDocumentMilestone(milestone)?.kind === 'expired'
+  ) {
+    return true
+  }
+
+  // Drenagem no dia do vencimento ou atrasada (não o aviso d-1).
+  if (category === 'drainage' && (template === 'aviso_drenagem_diesel' || milestone.startsWith('due:'))) {
+    return true
+  }
+
+  return false
 }
 
 /** Envia pendências da fila via Meta templates; só marca enviado após sucesso. */
@@ -549,10 +580,7 @@ async function flushReminderQueue(
 
   const rows = (pending ?? []).filter((row) => {
     if (!opts.urgentOnly) return true
-    if ((INCIDENT_QUEUE_CATEGORIES as readonly string[]).includes(String(row.category))) {
-      return true
-    }
-    return isExpiredDocQueueRow(row)
+    return isUrgentQueueRow(row)
   })
 
   for (const row of rows) {
@@ -1334,21 +1362,27 @@ Deno.serve(async (req) => {
         .eq('reference_id', ref.serial_number)
     }
 
-    // --- Drenagem ---
-    const { data: tanks } = await admin
+    // --- Drenagem: aviso 1 dia antes (d1) e no dia/atrasado (due) ---
+    // Consulta por posto_id (não por lista enorme de tank_id — isso quebrava o .in() e
+    // a drenagem nunca entrava na fila).
+    const { data: tanks, error: tanksError } = await admin
       .from('diesel_tanks')
       .select('id, name, posto_id, is_active')
       .eq('is_active', true)
       .in('posto_id', postoIds)
 
+    if (tanksError) throw tanksError
+
     const tankRows = tanks ?? []
     if (tankRows.length) {
-      const tankIds = tankRows.map((t) => t.id)
-      const { data: drainReports } = await admin
+      const { data: drainReports, error: drainReportsError } = await admin
         .from('diesel_drainage_reports')
-        .select('tank_id, drained_at')
-        .in('tank_id', tankIds)
+        .select('tank_id, drained_at, posto_id')
+        .in('posto_id', postoIds)
         .order('drained_at', { ascending: false })
+        .limit(5_000)
+
+      if (drainReportsError) throw drainReportsError
 
       const lastDrain = new Map<string, string>()
       for (const report of drainReports ?? []) {
@@ -1361,9 +1395,10 @@ Deno.serve(async (req) => {
         const lastKey = toSaoPauloDateKey(lastAt)
         if (!lastKey) continue
         const dueKey = addDaysToDateKey(lastKey, DRAINAGE_INTERVAL_DAYS)
-        if (dueKey > todayKey) continue
+        const daysUntilDue = daysBetweenKeys(todayKey, dueKey)
+        // 1 dia antes, no dia, ou atrasado (catch-up único por dueKey).
+        if (daysUntilDue > 1) continue
 
-        const milestone = `due:${dueKey}`
         const posto = postoById.get(tank.posto_id)
         if (!posto) continue
         const phones = collectAvisoPhones(posto)
@@ -1374,21 +1409,30 @@ Deno.serve(async (req) => {
           tankName: tank.name,
           dueKey,
         })
-        const ok = await enqueueReminder(
-          admin,
-          jobFromTemplate(
-            {
-              posto_id: tank.posto_id,
-              category: 'drainage',
-              reference_id: tank.id,
-              milestone,
-              phones,
-              due_on: dueKey,
-            },
-            tpl,
-          ),
-        )
-        if (ok) enqueued += 1
+
+        const milestones =
+          daysUntilDue === 1
+            ? ([`d1:${dueKey}`] as const)
+            : ([`due:${dueKey}`] as const)
+
+        for (const milestone of milestones) {
+          const ok = await enqueueReminder(
+            admin,
+            jobFromTemplate(
+              {
+                posto_id: tank.posto_id,
+                category: 'drainage',
+                reference_id: tank.id,
+                milestone,
+                phones,
+                // due_on = hoje para priorizar no flush (milestone guarda a data real do ciclo).
+                due_on: todayKey,
+              },
+              tpl,
+            ),
+          )
+          if (ok) enqueued += 1
+        }
       }
     }
 
