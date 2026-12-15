@@ -282,7 +282,7 @@ export default function SettingsPage({ isReadOnly }: SettingsPageProps) {
       avisoSlots.some((slot) => !isValidWhatsappE164Input(slot.country, slot.national))
     ) {
       setFormError(
-        'Informe WhatsApp válidos com o país correto (Brasil, LatAm, Espanha ou EUA).',
+        'Informe WhatsApp válidos com o país correto (Brasil ou Espanha).',
       )
       return
     }
@@ -510,10 +510,10 @@ export default function SettingsPage({ isReadOnly }: SettingsPageProps) {
         <section className="settings-section">
           <h2>Contato de Avisos</h2>
           <p className="settings-section__hint">
-            Cadastre até 5 números de WhatsApp (Brasil, América Latina, Espanha ou EUA — escolha a
-            bandeira) para receber avisos automáticos: renovação do plano, documentos/laudos,
-            metrologia, drenagem, RAQ e análises fora das especificações. Os avisos saem pela API
-            oficial da Meta (modelos aprovados).
+            Cadastre até 5 números de WhatsApp (Brasil 🇧🇷 +55 por padrão, ou Espanha 🇪🇸 +34) para
+            receber avisos automáticos: renovação do plano, documentos/laudos, metrologia, drenagem,
+            RAQ e análises fora das especificações. Os avisos saem pela API oficial da Meta (modelos
+            aprovados).
           </p>
           <div className="settings-grid settings-grid--whatsapp">
             {(

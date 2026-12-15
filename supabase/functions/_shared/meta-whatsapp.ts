@@ -6,7 +6,7 @@ export function onlyDigits(value: string) {
 
 /**
  * Normaliza para dígitos E.164 sem +.
- * Mantém DDI LatAm/ES/EUA quando já presente; BR local legado (10/11) ganha `55`.
+ * Só Brasil (+55) e Espanha (+34). BR local legado (10/11) ganha `55`.
  */
 export function normalizeWaPhone(phone: string) {
   const digits = onlyDigits(phone)
@@ -15,48 +15,24 @@ export function normalizeWaPhone(phone: string) {
   // Brasil com DDI
   if (digits.startsWith('55') && digits.length >= 12 && digits.length <= 13) return digits
 
-  // DDIs LatAm / ES (mais longos primeiro)
-  const knownDials = [
-    '598',
-    '595',
-    '593',
-    '591',
-    '507',
-    '506',
-    '505',
-    '504',
-    '503',
-    '502',
-    '58',
-    '57',
-    '56',
-    '54',
-    '53',
-    '52',
-    '51',
-    '34',
-  ]
-  for (const dial of knownDials) {
-    if (!digits.startsWith(dial)) continue
-    const nationalLen = digits.length - dial.length
-    if (nationalLen >= 7 && nationalLen <= 11) return digits
-  }
-
-  // EUA / NANP / Rep. Dominicana: 1 + área (2–9) + 7 dígitos
-  if (/^1[2-9]\d{9}$/.test(digits)) return digits
+  // Espanha (+34 + 9 dígitos)
+  if (digits.startsWith('34') && digits.length === 11) return digits
 
   // BR local legado: DDD + número
   if (digits.length === 10 || digits.length === 11) return `55${digits}`
 
-  // Outros internacionais já com DDI
+  // Já veio com DDI BR/ES em formato próximo
   if (digits.length >= 10 && digits.length <= 15) return digits
 
   return digits
 }
 
-/** Aceita BR e internacionais LatAm/ES/EUA. */
+/** Aceita Brasil (+55) e Espanha (+34). */
 export function isPlausibleWaPhone(phone: string) {
   const digits = onlyDigits(phone)
+  if (digits.startsWith('55') && digits.length >= 12 && digits.length <= 13) return true
+  if (digits.startsWith('34') && digits.length === 11) return true
+  if (digits.length === 10 || digits.length === 11) return true
   return digits.length >= 10 && digits.length <= 15
 }
 
