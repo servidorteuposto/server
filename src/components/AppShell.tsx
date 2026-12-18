@@ -41,6 +41,11 @@ import {
   type ManagementAttention,
 } from '../lib/admin-management'
 import type { SubscriptionStatus } from '../lib/subscription'
+import {
+  countGestaoAvisosUrgent,
+  loadGestaoAvisos,
+} from '../lib/gestao-avisos'
+import GestaoAvisosPanel from './GestaoAvisosPanel'
 import './AppShell.css'
 
 const DRAWER_MQ = '(max-width: 960px)'
@@ -125,6 +130,8 @@ export default function AppShell({
     photoUrl: null,
   })
   const [adminAttention, setAdminAttention] = useState<ManagementAttention | null>(null)
+  const [gestaoAvisosOpen, setGestaoAvisosOpen] = useState(false)
+  const [gestaoAvisosUrgentCount, setGestaoAvisosUrgentCount] = useState(0)
 
   const renewalNotice = isAdmin
     ? null
@@ -263,6 +270,28 @@ export default function AppShell({
     window.history.replaceState({}, '', cleanUrl)
   }, [isAdmin])
 
+  const gestaoAvisosPostoContext = !isAdmin || isImpersonating()
+
+  useEffect(() => {
+    if (activeMenuId !== null || !gestaoAvisosPostoContext) return
+
+    let cancelled = false
+
+    void loadGestaoAvisos()
+      .then((items) => {
+        if (!cancelled) {
+          setGestaoAvisosUrgentCount(countGestaoAvisosUrgent(items))
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setGestaoAvisosUrgentCount(0)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [activeMenuId, gestaoAvisosPostoContext])
+
   useEffect(() => {
     if (!isDrawerLayout) {
       setSidebarOpen(false)
@@ -287,12 +316,33 @@ export default function AppShell({
       return (
         <section className="home-chooser">
           <header className="home-chooser__header">
-            <h1>Bem-vindo ao Teu Posto</h1>
-            <p>
-              {isDrawerLayout
-                ? 'Abra o menu azul e escolha por onde deseja começar.'
-                : 'Escolha no menu ao lado a área em que deseja entrar.'}
-            </p>
+            <div className="home-chooser__header-row">
+              <div className="home-chooser__header-text">
+                <h1>Bem-vindo ao Teu Posto</h1>
+                <p>
+                  {isDrawerLayout
+                    ? 'Abra o menu azul e escolha por onde deseja começar.'
+                    : 'Escolha no menu ao lado a área em que deseja entrar.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="home-chooser__avisos-btn"
+                onClick={() => setGestaoAvisosOpen(true)}
+                aria-label={
+                  gestaoAvisosUrgentCount > 0
+                    ? `Avisos gerais, ${gestaoAvisosUrgentCount} itens atrasados ou pendentes`
+                    : 'Avisos gerais'
+                }
+              >
+                Avisos gerais
+                {gestaoAvisosUrgentCount > 0 ? (
+                  <span className="home-chooser__avisos-badge" aria-hidden="true">
+                    {gestaoAvisosUrgentCount > 99 ? '99+' : gestaoAvisosUrgentCount}
+                  </span>
+                ) : null}
+              </button>
+            </div>
           </header>
           <div className="home-chooser__logo-wrap">
             <img
@@ -528,6 +578,25 @@ export default function AppShell({
           </main>
         </div>
       </div>
+
+      <GestaoAvisosPanel
+        open={gestaoAvisosOpen}
+        onClose={() => setGestaoAvisosOpen(false)}
+        onResolve={(menuId) => {
+          setGestaoAvisosOpen(false)
+          selectMenu(menuId)
+        }}
+        onCountsChange={setGestaoAvisosUrgentCount}
+        canLoadPostoAvisos={gestaoAvisosPostoContext}
+        onOpenAdminAccounts={
+          isAdmin && !isImpersonating()
+            ? () => {
+                setGestaoAvisosOpen(false)
+                selectMenu('contas-usuarios')
+              }
+            : undefined
+        }
+      />
     </div>
   )
 }
